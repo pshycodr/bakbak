@@ -7,7 +7,19 @@ authors = [
     { name = "Anish Roy", email = "aroy262692@gmail.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "av<19",
+    "evdev>=2.0.0",
+    "faster-whisper>=1.2.1",
+    "huggingface-hub>=2.4.0",
+    "numpy>=2.5.5",
+    "ruff>=0.17.6",
+    "safetensors>=0.8.0",
+    "soundfile>=0.14.0",
+    "torch>=2.15.0",
+    "torchaudio>=2.11.1",
+    "transformers>=5.13",
+]
 
 [project.scripts]
 bakbak = "bakbak:main"
