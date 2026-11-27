@@ -5,3 +5,4 @@ INDIC_LANGUAGE_MODEL = "Prahaladha/hima-asr"
 
 
 # SuperWhisper/S1-mini
+FORMATTER_MODEL = "s1-mini"
