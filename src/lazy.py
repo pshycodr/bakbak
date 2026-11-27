@@ -39,3 +39,6 @@ class OnDemand:
             if not self._keep:
                 self._obj = None  # drop the only reference
                 _release_memory()
+
+    def clean(self, path):
+        return self._call("clean", path)

@@ -1,5 +1,7 @@
+import os
 from dataclasses import dataclass
 
+from clear import ClearEnhancer
 from constants.config import (
     FORMATTER_MODEL,
     INDIC_LANGUAGE_MODEL,
@@ -15,17 +17,30 @@ class Result:
 
 
 class Pipeline:
-    def __init__(self, detector, transcriber, formatter):
+    def __init__(self, cleaner, detector, transcriber, formatter):
+        self._cleaner = cleaner
         self._detector = detector
         self._transcriber = transcriber
         self._formatter = formatter
 
     def run(self, path: str, language: str | None = None) -> Result:
-        language = language or self._detector.detect(path)  # or manual override
-        text = self._transcriber.transcribe(path, language)
+        clean_path = self._clean(path)
+        try:
+            language = language or self._detector.detect(clean_path)
+            text = self._transcriber.transcribe(clean_path, language)
+        finally:
+            if clean_path != path:
+                os.remove(clean_path)
         if language == "en":
             text = self._formatter.format(text)
         return Result(language, text)
+
+    def _clean(self, path: str) -> str:
+        try:
+            return self._cleaner.clean(path)
+        except (OSError, RuntimeError, ValueError) as error:
+            print(f"Clear failed, using original audio: {error}")
+            return path
 
 
 def build_pipeline() -> Pipeline:
@@ -50,6 +65,7 @@ def build_pipeline() -> Pipeline:
         return HimaEngine(model)
 
     return Pipeline(
+        OnDemand("clear", ClearEnhancer),  # new first stage
         OnDemand("detector", lambda: LanguageDetector(whisper(WISPER_MODEL_DETECTION))),
         Transcriber(
             {
