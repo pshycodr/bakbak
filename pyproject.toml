@@ -12,6 +12,7 @@ dependencies = [
     "evdev>=2.0.0",
     "faster-whisper>=1.2.1",
     "huggingface-hub>=2.4.0",
+    "llama-cpp-python>=0.3.38",
     "numpy>=2.5.5",
     "ruff>=0.17.6",
     "safetensors>=0.8.0",

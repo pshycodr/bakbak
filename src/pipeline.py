@@ -5,6 +5,7 @@ from constants.config import (
     WISPER_MODEL_DETECTION,
     WISPER_MODEL_TRANSCRIPTION,
 )
+from formatter import S1Formatter
 
 
 @dataclass
@@ -14,13 +15,19 @@ class Result:
 
 
 class Pipeline:
-    def __init__(self, detector, transcriber):
+    def __init__(self, detector, transcriber, formatter):
         self._detector = detector
         self._transcriber = transcriber
+        self._formatter = formatter
 
     def run(self, path: str, language: str | None = None) -> Result:
         language = language or self._detector.detect(path)
         text = self._transcriber.transcribe(path, language)
+
+        # Formatting text only english
+        if language == "en":
+            text = self._formatter.format(text)
+
         return Result(language, text)
 
 
@@ -46,4 +53,5 @@ def build_pipeline() -> Pipeline:
             {"en": WhisperEngine(whisper(WISPER_MODEL_TRANSCRIPTION))},
             fallback=HimaEngine(hima),
         ),
+        S1Formatter(),
     )
