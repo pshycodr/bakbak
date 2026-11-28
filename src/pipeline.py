@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from clear import ClearEnhancer
@@ -23,15 +24,26 @@ class Pipeline:
         self._transcriber = transcriber
         self._formatter = formatter
 
-    def run(self, path: str, language: str | None = None) -> Result:
+    def run(
+        self,
+        path: str,
+        language: str | None = None,
+        on_stage: Callable[[str], None] | None = None,
+    ) -> Result:
+        if on_stage is not None:
+            on_stage("cleaning")
         clean_path = self._clean(path)
         try:
+            if on_stage is not None:
+                on_stage("transcribing")
             language = language or self._detector.detect(clean_path)
             text = self._transcriber.transcribe(clean_path, language)
         finally:
             if clean_path != path:
                 os.remove(clean_path)
         if language == "en":
+            if on_stage is not None:
+                on_stage("formatting")
             text = self._formatter.format(text)
         return Result(language, text)
 
