@@ -19,10 +19,10 @@ class Result:
 
 class Pipeline:
     def __init__(self, cleaner, detector, transcriber, formatter):
-        self._cleaner = cleaner
-        self._detector = detector
-        self._transcriber = transcriber
-        self._formatter = formatter
+        self.cleaner = cleaner
+        self.detector = detector
+        self.transcriber = transcriber
+        self.formatter = formatter
 
     def run(
         self,
@@ -36,20 +36,20 @@ class Pipeline:
         try:
             if on_stage is not None:
                 on_stage("transcribing")
-            language = language or self._detector.detect(clean_path)
-            text = self._transcriber.transcribe(clean_path, language)
+            language = language or self.detector.detect(clean_path)
+            text = self.transcriber.transcribe(clean_path, language)
         finally:
             if clean_path != path:
                 os.remove(clean_path)
         if language == "en":
             if on_stage is not None:
                 on_stage("formatting")
-            text = self._formatter.format(text)
+            text = self.formatter.format(text)
         return Result(language, text)
 
     def _clean(self, path: str) -> str:
         try:
-            return self._cleaner.clean(path)
+            return self.cleaner.clean(path)
         except (OSError, RuntimeError, ValueError) as error:
             print(f"Clear failed, using original audio: {error}")
             return path
