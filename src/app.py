@@ -9,12 +9,12 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
-import output
+from audio.recorder import Recorder
 from constants.config import AUTO_PASTE, HOTKEY
-from hotkey import HotkeyListener
-from overlay import Bubble
-from pipeline import Pipeline, build_pipeline
-from recorder import Recorder
+from core.pipeline import Pipeline, build_pipeline
+from system import output
+from system.hotkey import HotkeyListener
+from ui.overlay import Bubble
 
 
 class PipelineWorker(QThread):

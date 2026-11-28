@@ -1,6 +1,6 @@
 import sys
 
-from pipeline import build_pipeline
+from core.pipeline import build_pipeline
 
 if len(sys.argv) == 1:
     from app import run_live

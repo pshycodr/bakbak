@@ -6,7 +6,7 @@ from huggingface_hub import hf_hub_download
 from llama_cpp import Llama
 from llama_cpp.llama_types import CreateCompletionResponse
 
-from auto_style import Style, decide
+from models.auto_style import Style, decide
 
 REPO = "superwhisper/s1-mini-GGUF"
 FILE = "s1-mini-q4_k_m.gguf"

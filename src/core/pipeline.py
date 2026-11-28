@@ -2,13 +2,13 @@ import os
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from clear import ClearEnhancer
 from constants.config import (
     FORMATTER_MODEL,
     INDIC_LANGUAGE_MODEL,
     WISPER_MODEL_DETECTION,
     WISPER_MODEL_TRANSCRIPTION,
 )
+from models.clear import ClearEnhancer
 
 
 @dataclass
@@ -56,11 +56,11 @@ class Pipeline:
 
 
 def build_pipeline() -> Pipeline:
-    from detector import LanguageDetector
-    from engines import HimaEngine, WhisperEngine
-    from formatter import S1Formatter
-    from lazy import OnDemand
-    from transcriber import Transcriber
+    from models.detector import LanguageDetector
+    from models.engines import HimaEngine, WhisperEngine
+    from models.formatter import S1Formatter
+    from models.lazy import OnDemand
+    from models.transcriber import Transcriber
 
     def whisper(name):
         from faster_whisper import WhisperModel
