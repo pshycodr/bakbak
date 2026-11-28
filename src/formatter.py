@@ -1,11 +1,12 @@
 import os
 import re
-from dataclasses import dataclass
 from typing import cast
 
 from huggingface_hub import hf_hub_download
 from llama_cpp import Llama
 from llama_cpp.llama_types import CreateCompletionResponse
+
+from auto_style import Style, decide
 
 REPO = "superwhisper/s1-mini-GGUF"
 FILE = "s1-mini-q4_k_m.gguf"
@@ -27,19 +28,6 @@ PROMPT_TEMPLATE = (
     "<|im_start|>user\n{user}<|im_end|>\n"
     "<|im_start|>assistant\n<think>\n\n</think>\n\n"
 )
-
-
-@dataclass(frozen=True)
-class Style:
-    styling: str = "semi-formal"  # casual, semi-casual, semi-formal, formal
-    structure: str = "prose"  # prose, lists
-    context: str = "general"  # general, email
-
-    def control_line(self) -> str:
-        return (
-            f"[Styling: {self.styling}] [Structure: {self.structure}] "
-            f"[Context: {self.context}]"
-        )
 
 
 def model_path() -> str:
@@ -67,7 +55,10 @@ def chunk_text(text: str, limit: int) -> list[str]:
 
 class S1Formatter:
     def __init__(
-        self, style: Style = Style(), threads: int = THREADS, preload: bool = True
+        self,
+        style: Style | None = None,
+        threads: int = THREADS,
+        preload: bool = True,
     ):
         self._style = style
         self._threads = min(threads, os.cpu_count() or threads)
@@ -95,7 +86,10 @@ class S1Formatter:
     def format(self, text: str, style: Style | None = None) -> str:
         if not text.strip():
             return text
-        style = style or self._style
+        if style is None and self._style is None:
+            style, text = decide(text)
+        else:
+            style = style or self._style or Style()
         results = []
         for chunk in chunk_text(text, CHUNK_WORDS):
             try:
