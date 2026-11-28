@@ -13,4 +13,4 @@ archive
 .env
 transcripts
 .cache
-audio
+/audio

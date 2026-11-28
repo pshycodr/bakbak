@@ -14,7 +14,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QWidget
 
-from constants.config import BUBBLE_BOTTOM_MARGIN, BUBBLE_HEIGHT, BUBBLE_WIDTH
+from constants.config import (
+    BUBBLE_BOTTOM_MARGIN,
+    BUBBLE_HEIGHT,
+    BUBBLE_LIVE_WIDTH,
+    BUBBLE_WIDTH,
+)
 
 _COLORS = {
     "recording": QColor(255, 255, 255),
@@ -28,7 +33,7 @@ _RAGGED = (0.50, 0.88, 0.34, 0.72)
 
 
 class Bubble(QWidget):
-    """Floating status pill displaying live recording levels and pipeline stages."""
+    """Floating status pill displaying live recording levels, transcript, and pipeline stages."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -59,8 +64,18 @@ class Bubble(QWidget):
         self._timer.setInterval(16)
         self._timer.timeout.connect(self._tick)
 
-    def show_recording(self) -> None:
-        self._begin("recording")
+    def show_recording(self, transcript: str = "") -> None:
+        self._begin("recording", transcript)
+
+    def set_transcript(self, text: str) -> None:
+        if self._state != "recording":
+            return
+        self._text = text.strip()
+        target_w = BUBBLE_LIVE_WIDTH if self._text else BUBBLE_WIDTH
+        if self.width() != target_w:
+            self.setFixedSize(target_w, BUBBLE_HEIGHT)
+            self._reposition()
+        self.update()
 
     def show_processing(self, label: str = "Transcribing") -> None:
         self._begin("processing", label)
@@ -83,11 +98,16 @@ class Bubble(QWidget):
 
     def _begin(self, state: str, text: str = "", hold: float | None = None) -> None:
         self._state = state
-        self._text = text
+        self._text = text.strip()
+        target_w = (
+            BUBBLE_LIVE_WIDTH if (state == "recording" and self._text) else BUBBLE_WIDTH
+        )
+        if self.width() != target_w:
+            self.setFixedSize(target_w, BUBBLE_HEIGHT)
         self._hide_at = time.perf_counter() + hold if hold else None
         self._alpha_target = 1.0
+        self._reposition()
         if not self.isVisible():
-            self._reposition()
             self.show()
         self._timer.start()
 
@@ -174,8 +194,10 @@ class Bubble(QWidget):
         p.drawRoundedRect(pill, h / 2, h / 2)
 
         color = _COLORS.get(self._state, _COLORS["recording"])
-        if self._state == "recording":
+        if self._state == "recording" and not self._text:
             bars = QRectF(h * 0.55, 0, w - h * 1.1, h)
+        elif self._state == "recording":
+            bars = QRectF(h * 0.45, 0, h * 1.25, h)
         else:
             bars = QRectF(h * 0.5, 0, w * 0.42, h)
 
@@ -195,16 +217,19 @@ class Bubble(QWidget):
                     QRectF(x, (h - bh) / 2, bar_w, bh), bar_w / 2, bar_w / 2
                 )
 
-        if self._state != "recording" and self._text:
+        if self._text:
             p.setPen(color)
             font = QFont()
             font.setPointSize(10)
             font.setWeight(QFont.Weight.Medium)
             p.setFont(font)
             text_rect = QRectF(bars.right() + 12, 0, w - bars.right() - h * 0.5, h)
+            display_text = p.fontMetrics().elidedText(
+                self._text, Qt.TextElideMode.ElideLeft, int(text_rect.width())
+            )
             p.drawText(
                 text_rect,
                 int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft),
-                self._text,
+                display_text,
             )
         p.end()

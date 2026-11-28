@@ -11,7 +11,7 @@ from constants.config import MIN_RECORD_SECONDS, RECORD_BLOCK_SIZE, RECORD_SAMPL
 
 
 class Recorder:
-    """Captures mono microphone audio to a temporary WAV file while reporting RMS levels."""
+    """Captures mono microphone audio while exposing live snapshots and RMS levels."""
 
     def __init__(
         self,
@@ -24,7 +24,24 @@ class Recorder:
         self._min_seconds = min_seconds
         self._lock = threading.Lock()
         self._chunks: list[np.ndarray] = []
+        self._total_samples = 0
         self._stream: sd.InputStream | None = None
+
+    @property
+    def sample_rate(self) -> int:
+        return self._sample_rate
+
+    def duration_seconds(self) -> float:
+        with self._lock:
+            return self._total_samples / self._sample_rate
+
+    def read_since(self, start_sample: int = 0) -> tuple[np.ndarray, int]:
+        with self._lock:
+            total = self._total_samples
+            if start_sample >= total or not self._chunks:
+                return np.empty(0, dtype=np.float32), total
+            audio = np.concatenate(self._chunks)
+        return audio[start_sample:], total
 
     def start(self, on_level: Callable[[float], None] | None = None) -> None:
         if self._stream is not None:
@@ -32,6 +49,7 @@ class Recorder:
 
         with self._lock:
             self._chunks = []
+            self._total_samples = 0
 
         def callback(
             indata: np.ndarray,
@@ -43,6 +61,7 @@ class Recorder:
             mono = indata[:, 0].copy()
             with self._lock:
                 self._chunks.append(mono)
+                self._total_samples += mono.size
             if on_level is not None:
                 rms = float(np.sqrt(np.mean(mono * mono)))
                 on_level(rms)
@@ -57,7 +76,7 @@ class Recorder:
         stream.start()
         self._stream = stream
 
-    def stop(self) -> str | None:
+    def stop_array(self) -> np.ndarray:
         stream = self._stream
         self._stream = None
         if stream is not None:
@@ -67,11 +86,14 @@ class Recorder:
         with self._lock:
             chunks = self._chunks
             self._chunks = []
+            self._total_samples = 0
 
         if not chunks:
-            return None
+            return np.empty(0, dtype=np.float32)
+        return np.concatenate(chunks)
 
-        audio = np.concatenate(chunks)
+    def stop(self) -> str | None:
+        audio = self.stop_array()
         if audio.size < int(self._sample_rate * self._min_seconds):
             return None
 
