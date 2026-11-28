@@ -1,89 +1,192 @@
+import glob
+import grp
+import os
+import pwd
 import selectors
 import threading
+import time
 
 import evdev
 from evdev import ecodes
 from PySide6.QtCore import QThread, Signal
 
-from constants.config import HOTKEY_CODES
+from constants.config import HOTKEY
+
+_GROUPS = {
+    "ctrl": ("KEY_LEFTCTRL", "KEY_RIGHTCTRL"),
+    "control": ("KEY_LEFTCTRL", "KEY_RIGHTCTRL"),
+    "shift": ("KEY_LEFTSHIFT", "KEY_RIGHTSHIFT"),
+    "alt": ("KEY_LEFTALT", "KEY_RIGHTALT"),
+    "super": ("KEY_LEFTMETA", "KEY_RIGHTMETA"),
+    "meta": ("KEY_LEFTMETA", "KEY_RIGHTMETA"),
+    "win": ("KEY_LEFTMETA", "KEY_RIGHTMETA"),
+}
 
 
-def _find_keyboards() -> list[evdev.InputDevice]:
-    keyboards: list[evdev.InputDevice] = []
-    for path in evdev.list_devices():
-        try:
-            dev = evdev.InputDevice(path)
-        except OSError:
-            continue
-        caps = dev.capabilities()
-        keys = caps.get(ecodes.EV_KEY, [])
-        if ecodes.KEY_A in keys:
-            keyboards.append(dev)
-        else:
-            dev.close()
-    return keyboards
+def parse_chord(spec: str) -> list[frozenset[int]]:
+    groups: list[frozenset[int]] = []
+    for part in spec.lower().replace(" ", "").split("+"):
+        names = _GROUPS.get(part, ("KEY_" + part.upper(),))
+        codes = {ecodes.ecodes[name] for name in names if name in ecodes.ecodes}
+        if not codes:
+            raise ValueError(f"Unknown key {part!r} in hotkey {spec!r}")
+        groups.append(frozenset(codes))
+    return groups
+
+
+def _group_status() -> str:
+    try:
+        info = grp.getgrnam("input")
+    except KeyError:
+        return "group 'input' does not exist on this system"
+    user = pwd.getpwuid(os.getuid()).pw_name
+    if info.gr_gid in os.getgroups():
+        return "this session HAS the 'input' group"
+    if user in info.gr_mem:
+        return (
+            "you are in the 'input' group in /etc/group, but this login session "
+            "does not have it yet -> log out and back in"
+        )
+    return f"you are NOT in the 'input' group -> sudo usermod -aG input {user}"
 
 
 class HotkeyListener(QThread):
-    """Monitors Linux input devices for a push-to-talk key combination."""
+    """Monitors Linux input devices for a push-to-talk key chord."""
 
     pressed = Signal()
     released = Signal()
     failed = Signal(str)
 
-    def __init__(self, key_names: tuple[str, ...] = HOTKEY_CODES) -> None:
+    def __init__(self, spec: str = HOTKEY) -> None:
         super().__init__()
-        self._target = {ecodes.ecodes[name] for name in key_names}
+        self._groups = parse_chord(spec)
         self._stop_event = threading.Event()
+        self._selector = selectors.DefaultSelector()
+        self._devices: dict[str, evdev.InputDevice] = {}
+        self._held: set[int] = set()
+        self._active = False
+        self._report: list[str] = []
+
+    @staticmethod
+    def _is_keyboard(device: evdev.InputDevice) -> bool:
+        keys = device.capabilities().get(ecodes.EV_KEY, [])
+        return ecodes.KEY_A in keys or ecodes.KEY_SPACE in keys
+
+    @staticmethod
+    def _candidate_paths() -> list[str]:
+        paths = set(evdev.list_devices())
+        paths.update(glob.glob("/dev/input/event*"))
+        return sorted(paths)
+
+    def _scan(self) -> tuple[int, bool]:
+        found, denied = 0, False
+        report: list[str] = []
+        paths = self._candidate_paths()
+        if not paths:
+            report.append("no /dev/input/event* nodes exist")
+        for path in paths:
+            if path in self._devices:
+                continue
+            try:
+                device = evdev.InputDevice(path)
+            except PermissionError:
+                denied = True
+                report.append(f"{path}: permission denied")
+                continue
+            except OSError as exc:
+                report.append(f"{path}: cannot open ({exc})")
+                continue
+            try:
+                is_kb = self._is_keyboard(device)
+            except OSError as exc:
+                report.append(f"{path} '{device.name}': capabilities failed ({exc})")
+                device.close()
+                continue
+            if not is_kb:
+                device.close()
+                continue
+            self._devices[path] = device
+            self._selector.register(device, selectors.EVENT_READ, path)
+            report.append(f"{path} '{device.name}': OK")
+            found += 1
+        self._report = report
+        return found, denied
+
+    def open(self) -> None:
+        found, denied = self._scan()
+        if found:
+            return
+        details = "\n".join(f"  {line}" for line in self._report)
+        status = _group_status()
+        if denied:
+            raise PermissionError(
+                f"Cannot read /dev/input/event*.\n  {status}\n  Devices:\n{details}"
+            )
+        raise RuntimeError(
+            f"No keyboard found under /dev/input.\n  {status}\n  Devices:\n{details}"
+        )
+
+    def _drop(self, path: str) -> None:
+        device = self._devices.pop(path, None)
+        if device is None:
+            return
+        try:
+            self._selector.unregister(device)
+            device.close()
+        except (KeyError, ValueError, OSError):
+            pass
+        self._held.clear()
+        self._update()
+
+    def _update(self) -> None:
+        active = all(group & self._held for group in self._groups)
+        if active and not self._active:
+            self._active = True
+            self.pressed.emit()
+        elif not active and self._active:
+            self._active = False
+            self.released.emit()
+
+    def _on_key_event(self, event: evdev.InputEvent) -> None:
+        if event.type != ecodes.EV_KEY or event.value == 2:
+            return
+        if event.value == 1:
+            self._held.add(event.code)
+        else:
+            self._held.discard(event.code)
+        self._update()
 
     def stop(self) -> None:
         self._stop_event.set()
         self.wait(1000)
 
     def run(self) -> None:
-        devices = _find_keyboards()
-        if not devices:
-            self.failed.emit("No readable keyboard devices (check input group)")
-            return
+        if not self._devices:
+            try:
+                self.open()
+            except (PermissionError, RuntimeError) as exc:
+                self.failed.emit(str(exc))
+                return
 
-        selector = selectors.DefaultSelector()
-        for dev in devices:
-            selector.register(dev, selectors.EVENT_READ)
-
-        held: set[int] = set()
-        active = False
-
+        last_scan = time.monotonic()
         try:
             while not self._stop_event.is_set():
-                for key, _ in selector.select(timeout=0.2):
+                for key, _ in self._selector.select(timeout=0.2):
                     dev = key.fileobj
                     assert isinstance(dev, evdev.InputDevice)
                     try:
-                        events = list(dev.read())
+                        for event in dev.read():
+                            self._on_key_event(event)
                     except OSError:
-                        selector.unregister(dev)
-                        dev.close()
-                        continue
-
-                    for event in events:
-                        if event.type != ecodes.EV_KEY or event.value == 2:
-                            continue
-                        if event.value == 1:
-                            held.add(event.code)
-                        elif event.value == 0:
-                            held.discard(event.code)
-
-                        combo_down = self._target.issubset(held)
-                        if combo_down and not active:
-                            active = True
-                            self.pressed.emit()
-                        elif not combo_down and active:
-                            active = False
-                            self.released.emit()
+                        self._drop(key.data)
+                if time.monotonic() - last_scan > 5:
+                    self._scan()
+                    last_scan = time.monotonic()
         finally:
-            selector.close()
-            for dev in devices:
+            self._selector.close()
+            for dev in list(self._devices.values()):
                 try:
                     dev.close()
                 except OSError:
                     pass
+            self._devices.clear()

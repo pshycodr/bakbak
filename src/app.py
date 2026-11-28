@@ -10,7 +10,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
 import output
-from constants.config import AUTO_PASTE, HOTKEY_CODES
+from constants.config import AUTO_PASTE, HOTKEY
 from hotkey import HotkeyListener
 from overlay import Bubble
 from pipeline import Pipeline, build_pipeline
@@ -138,5 +138,5 @@ def run_live() -> int:
     keepalive.timeout.connect(lambda: None)
 
     live.start()
-    print(f"Ready. Hold {' + '.join(HOTKEY_CODES)} to speak.", flush=True)
+    print(f"Ready. Hold {HOTKEY} to speak.", flush=True)
     return app.exec()

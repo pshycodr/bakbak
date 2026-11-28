@@ -1,3 +1,5 @@
+import os
+
 WISPER_MODEL_TRANSCRIPTION = "small.en"
 WISPER_MODEL_DETECTION = "base"
 
@@ -21,4 +23,4 @@ MIN_RECORD_SECONDS = 0.4
 AUTO_PASTE = True
 PASTE_MODIFIERS = ("ctrl",)
 
-HOTKEY_CODES = ("KEY_LEFTCTRL", "KEY_LEFTALT")
+HOTKEY = os.environ.get("BAKBAK_HOTKEY", "ctrl+alt+space")
