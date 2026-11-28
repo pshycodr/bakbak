@@ -1,7 +1,5 @@
 import os
-import shutil
 import signal
-import subprocess
 import sys
 
 if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
@@ -11,26 +9,19 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication
 
-from constants.config import HOTKEY_CODES
+import output
+from constants.config import AUTO_PASTE, HOTKEY_CODES
 from hotkey import HotkeyListener
 from overlay import Bubble
 from pipeline import Pipeline, build_pipeline
 from recorder import Recorder
 
 
-def _copy_to_clipboard(text: str) -> None:
-    if not text:
-        return
-    QGuiApplication.clipboard().setText(text)
-    if shutil.which("wl-copy"):
-        subprocess.run(["wl-copy"], input=text, text=True, check=False)
-
-
 class PipelineWorker(QThread):
     """Runs the transcription pipeline off the UI thread."""
 
     stage = Signal(str)
-    finished_result = Signal(str, str)
+    finished_result = Signal(str, str, bool)
     failed = Signal(str)
 
     def __init__(self, pipeline: Pipeline, audio_path: str) -> None:
@@ -41,10 +32,11 @@ class PipelineWorker(QThread):
     def run(self) -> None:
         try:
             result = self._pipeline.run(self._audio_path, on_stage=self.stage.emit)
+            copied = output.deliver(result.text) if result.text else False
         except (OSError, RuntimeError, ValueError) as error:
             self.failed.emit(str(error))
         else:
-            self.finished_result.emit(result.language, result.text)
+            self.finished_result.emit(result.language, result.text, copied)
         finally:
             try:
                 os.remove(self._audio_path)
@@ -112,10 +104,14 @@ class LiveApp(QObject):
         elif stage == "formatting":
             self._bubble.show_formatting()
 
-    def _on_finished(self, language: str, text: str) -> None:
-        _copy_to_clipboard(text)
+    def _on_finished(self, language: str, text: str, copied: bool) -> None:
+        if not text:
+            self._bubble.show_error("No speech heard")
+            return
+        if not copied:
+            QGuiApplication.clipboard().setText(text)
         print(language, text, sep="\n", flush=True)
-        self._bubble.show_done()
+        self._bubble.show_done("Done" if AUTO_PASTE and copied else "Copied")
 
     def _on_failed(self, message: str) -> None:
         print(f"Pipeline error: {message}", file=sys.stderr)
