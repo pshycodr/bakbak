@@ -8,6 +8,10 @@ INDIC_LANGUAGE_MODEL = "Prahaladha/hima-asr"
 
 # SuperWhisper/S1-mini
 FORMATTER_MODEL = "s1-mini"
+S1_STYLING = "auto"
+S1_STRUCTURE = "auto"
+S1_CONTEXT = "auto"
+S1_DEFAULT_STYLING = "semi-formal"
 
 CLEAR_REPO = "desert-ant-labs/clear"
 CLEAR_FILE = "clear-studio.onnx"  # or "clear-natural.onnx" to keep room tone
