@@ -1,9 +1,10 @@
 import sys
 
-from app import run_live
 from pipeline import build_pipeline
 
 if len(sys.argv) == 1:
+    from app import run_live
+
     sys.exit(run_live())
 if len(sys.argv) in (2, 3):
     result = build_pipeline().run(*sys.argv[1:])

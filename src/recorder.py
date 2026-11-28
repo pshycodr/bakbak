@@ -7,7 +7,7 @@ import numpy as np
 import sounddevice as sd
 import soundfile as sf
 
-from constants.config import MIN_RECORD_SECONDS, RECORD_SAMPLE_RATE
+from constants.config import MIN_RECORD_SECONDS, RECORD_BLOCK_SIZE, RECORD_SAMPLE_RATE
 
 
 class Recorder:
@@ -16,9 +16,11 @@ class Recorder:
     def __init__(
         self,
         sample_rate: int = RECORD_SAMPLE_RATE,
+        block_size: int = RECORD_BLOCK_SIZE,
         min_seconds: float = MIN_RECORD_SECONDS,
     ) -> None:
         self._sample_rate = sample_rate
+        self._block_size = block_size
         self._min_seconds = min_seconds
         self._lock = threading.Lock()
         self._chunks: list[np.ndarray] = []
@@ -49,6 +51,7 @@ class Recorder:
             samplerate=self._sample_rate,
             channels=1,
             dtype="float32",
+            blocksize=self._block_size,
             callback=callback,
         )
         stream.start()
