@@ -64,14 +64,30 @@ class ClearEnhancer:
         if audio.size == 0:
             raise ValueError(f"no audio in {path}")
 
-        enhanced = self._enhance(audio.astype(np.float32))
-        enhanced = resample_poly(enhanced, OUT_RATE, MODEL_RATE)
-        enhanced = np.clip(enhanced, -1.0, 1.0).astype(np.float32)
+        enhanced = self.clean_array(audio, MODEL_RATE)
 
         fd, out = tempfile.mkstemp(suffix=".wav", prefix="clear_")
         os.close(fd)
         sf.write(out, enhanced, OUT_RATE, subtype="PCM_16")
         return out
+
+    def clean_array(
+        self, audio: np.ndarray, sample_rate: int = MODEL_RATE
+    ) -> np.ndarray:
+        """Denoise mono audio and return a 16 kHz float32 array."""
+        if audio.size == 0:
+            return np.empty(0, dtype=np.float32)
+
+        samples = audio.astype(np.float32, copy=False)
+        if sample_rate != MODEL_RATE:
+            divisor = math.gcd(MODEL_RATE, sample_rate)
+            samples = resample_poly(
+                samples, MODEL_RATE // divisor, sample_rate // divisor
+            ).astype(np.float32)
+
+        enhanced = self._enhance(samples)
+        enhanced = resample_poly(enhanced, OUT_RATE, MODEL_RATE)
+        return np.clip(enhanced, -1.0, 1.0).astype(np.float32)
 
     def _enhance(self, audio: np.ndarray) -> np.ndarray:
         n = audio.size

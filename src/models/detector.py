@@ -1,5 +1,8 @@
+import math
+
 import numpy as np
 from faster_whisper import WhisperModel, decode_audio
+from scipy.signal import resample_poly
 
 SAMPLE_RATE = 16000
 INDIC = ("hi", "bn", "as", "gu", "kn", "ml", "mr", "pa", "ta", "te")
@@ -18,15 +21,25 @@ class LanguageDetector:
         assert isinstance(audio, np.ndarray)
         if audio.size == 0:
             raise ValueError(f"no audio in {path}")
-        _, _, probs = self._model.detect_language(audio[: self._samples])
+        return self.detect_array(audio, SAMPLE_RATE)
+
+    def detect_array(self, audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> str:
+        if audio.size == 0:
+            raise ValueError("no audio to detect language")
+        samples = audio.astype(np.float32, copy=False)
+        if sample_rate != SAMPLE_RATE:
+            divisor = math.gcd(SAMPLE_RATE, sample_rate)
+            samples = resample_poly(
+                samples, SAMPLE_RATE // divisor, sample_rate // divisor
+            ).astype(np.float32)
+        _, _, probs = self._model.detect_language(samples[: self._samples])
         return self._choose(dict(probs))
 
     def _choose(self, probs: dict) -> str:
         scores = {code: probs.get(code, 0.0) for code in ("en", *INDIC)}
-        scores["hi"] += probs.get("ur", 0.0)  # count Urdu as Hindi
+        scores["hi"] += probs.get("ur", 0.0)
         total = sum(scores.values())
 
-        # English only when confident, so mixed speech goes to an Indic language
         if total > 0 and scores["en"] / total >= self._english_threshold:
             return "en"
 
