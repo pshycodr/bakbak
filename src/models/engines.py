@@ -34,6 +34,8 @@ class HimaEngine:
     def transcribe_array(self, audio_16k: np.ndarray, language: str) -> str:
         if audio_16k.size == 0:
             return ""
+        if audio_16k.size < 16_000:
+            audio_16k = np.pad(audio_16k, (0, 16_000 - audio_16k.size))
         fd, path = tempfile.mkstemp(suffix=".wav", prefix="hima_")
         os.close(fd)
         try:
