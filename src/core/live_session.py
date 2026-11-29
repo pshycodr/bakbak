@@ -180,10 +180,10 @@ class LiveSession(QThread):
             self.failed.emit(str(error))
         finally:
             self._pipeline.detector.release()
-            if cleaner is not None:
-                self._pipeline.cleaner.release()
+            self._pipeline.cleaner.release()
             if engine_handle is not None:
                 engine_handle.release()
+            self._pipeline.formatter.release()
 
     def _detect_language(self, audio: np.ndarray, sample_rate: int) -> str:
         detector = self._pipeline.detector.acquire()

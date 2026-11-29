@@ -30,6 +30,8 @@ class OnDemand:
     def release(self) -> None:
         self._pinned = False
         if not self._keep and self._obj is not None:
+            if hasattr(self._obj, "unload"):
+                self._obj.unload()
             self._obj = None
             _release_memory()
 
@@ -63,6 +65,8 @@ class OnDemand:
                 print(f"{self._name} loaded in {time.perf_counter() - start:.2f}s")
             return getattr(self._obj, method)(*args)
         finally:
-            if not self._keep and not was_pinned:
+            if not self._keep and not was_pinned and self._obj is not None:
+                if hasattr(self._obj, "unload"):
+                    self._obj.unload()
                 self._obj = None
                 _release_memory()

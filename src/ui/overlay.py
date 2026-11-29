@@ -143,19 +143,17 @@ class Bubble(QWidget):
             target_w = BUBBLE_WIDTH
             target_h = BUBBLE_HEIGHT
 
-        if self.width() != target_w or self.height() != target_h:
-            self.setFixedSize(target_w, target_h)
-        self._reposition()
-
-    def _reposition(self) -> None:
         screen = (
             QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         )
         geo = screen.availableGeometry()
-        self.move(
-            geo.center().x() - self.width() // 2,
-            geo.bottom() - self.height() - BUBBLE_BOTTOM_MARGIN,
-        )
+        x = geo.center().x() - target_w // 2
+        y = geo.bottom() - target_h - BUBBLE_BOTTOM_MARGIN
+        self.setFixedSize(target_w, target_h)
+        self.setGeometry(x, y, target_w, target_h)
+
+    def _reposition(self) -> None:
+        self._sync_geometry()
 
     def _tick(self) -> None:
         if self._hide_at and time.perf_counter() >= self._hide_at:
