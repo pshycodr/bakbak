@@ -29,6 +29,7 @@ class LiveApp(QObject):
         self._recorder = Recorder()
         self._listener = HotkeyListener()
         self._session: LiveSession | None = None
+        self._last_language = "en"
 
         self.level_received.connect(self._bubble.push_level)
         self._listener.pressed.connect(self._on_press)
@@ -56,7 +57,10 @@ class LiveApp(QObject):
             return
 
         self._bubble.show_recording()
-        session = LiveSession(self._pipeline, self._recorder)
+        session = LiveSession(
+            self._pipeline, self._recorder, fallback=self._last_language
+        )
+        session.language_locked.connect(self._on_language_locked)
         session.partial_transcript.connect(self._bubble.set_transcript)
         session.stage.connect(self._on_stage)
         session.finished_result.connect(self._on_finished)
@@ -69,6 +73,9 @@ class LiveApp(QObject):
     def _on_release(self) -> None:
         if self._session is not None:
             self._session.request_stop()
+
+    def _on_language_locked(self, language: str) -> None:
+        self._last_language = language
 
     def _on_stage(self, stage: str) -> None:
         if stage == "cleaning":

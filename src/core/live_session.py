@@ -1,18 +1,19 @@
 import math
 import threading
 import time
+from collections.abc import Callable
 
 import numpy as np
 from PySide6.QtCore import QThread, Signal
 from scipy.signal import resample_poly
 
 from audio.recorder import Recorder
+from audio.speech_gate import SpeechGate, choose_language
 from audio.vad import find_pause_split, split_chunks_16k
 from constants.config import (
-    DETECT_SECONDS,
+    ENABLED_LANGUAGES,
     LIVE_CHUNK_SECONDS,
     MAX_CHUNK_SECONDS,
-    MIN_RECORD_SECONDS,
     VAD_MIN_SILENCE_MS,
 )
 from core.pipeline import Pipeline
@@ -29,18 +30,27 @@ def _to_16k(audio: np.ndarray, sample_rate: int) -> np.ndarray:
 
 
 class LiveSession(QThread):
-    """Runs language detection, VAD-chunked live transcription, and incremental finalization."""
+    """Runs speech-gated language detection, live chunk transcription, and finalization."""
 
+    language_locked = Signal(str)
     partial_transcript = Signal(str)
     stage = Signal(str)
     finished_result = Signal(str, str, bool)
     too_short = Signal()
     failed = Signal(str)
 
-    def __init__(self, pipeline: Pipeline, recorder: Recorder) -> None:
+    def __init__(
+        self,
+        pipeline: Pipeline,
+        recorder: Recorder,
+        fallback: str = "en",
+        vad: Callable[[np.ndarray], float] | None = None,
+    ) -> None:
         super().__init__()
         self._pipeline = pipeline
         self._recorder = recorder
+        self._fallback = fallback
+        self._vad = vad
         self._stop_event = threading.Event()
         self._cancelled = False
 
@@ -57,28 +67,39 @@ class LiveSession(QThread):
         engine_handle = None
         engine = None
         sample_rate = self._recorder.sample_rate
+        gate = SpeechGate(self._vad)
+        vad_cursor = 0
         cursor = 0
         open_16k = np.empty(0, dtype=np.float32)
         committed_parts: list[str] = []
         last_live_at = 0.0
 
         try:
-            while (
-                not self._stop_event.is_set()
-                and self._recorder.duration_seconds() < DETECT_SECONDS
-            ):
+            while not self._stop_event.is_set() and language is None:
+                raw_chunk, next_vad = self._recorder.read_since(vad_cursor)
+                if raw_chunk.size > 0:
+                    vad_cursor = next_vad
+                    gate.push(_to_16k(raw_chunk, sample_rate))
+                    lang, confident = choose_language(
+                        gate,
+                        self._detect_probs,
+                        ENABLED_LANGUAGES,
+                        self._fallback,
+                        released=False,
+                    )
+                    if lang is not None:
+                        language = lang
+                        if confident:
+                            self.language_locked.emit(language)
+                        cleaner = self._pipeline.cleaner.acquire()
+                        engine_handle = self._pipeline.transcriber.engine_for(language)
+                        engine = engine_handle.acquire()
+                        break
                 time.sleep(0.05)
 
             if self._cancelled:
                 self._recorder.stop_array()
                 return
-
-            if not self._stop_event.is_set():
-                head, _ = self._recorder.read_since(0)
-                language = self._detect_language(head, sample_rate)
-                cleaner = self._pipeline.cleaner.acquire()
-                engine_handle = self._pipeline.transcriber.engine_for(language)
-                engine = engine_handle.acquire()
 
             while not self._stop_event.is_set():
                 new_raw, next_cursor = self._recorder.read_since(cursor)
@@ -120,24 +141,38 @@ class LiveSession(QThread):
                 else:
                     time.sleep(0.1)
 
-            remaining_raw, _ = self._recorder.read_since(cursor)
-            self._recorder.stop_array()
-            if self._cancelled:
-                return
-
-            total_samples = open_16k.size * (sample_rate // 16_000) + remaining_raw.size
-            if not committed_parts and total_samples < int(
-                sample_rate * MIN_RECORD_SECONDS
-            ):
-                self.too_short.emit()
-                return
-
             if language is None:
-                self.stage.emit("transcribing")
-                language = self._detect_language(remaining_raw, sample_rate)
+                tail_vad, _ = self._recorder.read_since(vad_cursor)
+                if tail_vad.size > 0:
+                    gate.push(_to_16k(tail_vad, sample_rate))
+                full_raw = self._recorder.stop_array()
+                if self._cancelled:
+                    return
+
+                lang, confident = choose_language(
+                    gate,
+                    self._detect_probs,
+                    ENABLED_LANGUAGES,
+                    self._fallback,
+                    released=True,
+                )
+                if lang is None:
+                    self.too_short.emit()
+                    return
+
+                language = lang
+                if confident:
+                    self.language_locked.emit(language)
+                self.stage.emit("cleaning")
                 cleaner = self._pipeline.cleaner.acquire()
                 engine_handle = self._pipeline.transcriber.engine_for(language)
                 engine = engine_handle.acquire()
+                remaining_raw = full_raw
+            else:
+                remaining_raw, _ = self._recorder.read_since(cursor)
+                self._recorder.stop_array()
+                if self._cancelled:
+                    return
 
             assert cleaner is not None and engine is not None
             if remaining_raw.size > 0:
@@ -185,10 +220,10 @@ class LiveSession(QThread):
                 engine_handle.release()
             self._pipeline.formatter.release()
 
-    def _detect_language(self, audio: np.ndarray, sample_rate: int) -> str:
+    def _detect_probs(self, audio_16k: np.ndarray) -> dict[str, float]:
         detector = self._pipeline.detector.acquire()
         try:
-            return detector.detect_array(audio, sample_rate)
+            return detector.detect_probs(audio_16k, 16_000)
         finally:
             self._pipeline.detector.release()
 
