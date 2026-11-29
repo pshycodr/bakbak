@@ -11,7 +11,7 @@ from huggingface_hub import hf_hub_download
 from libdf import DF, erb, erb_norm, unit_norm
 from scipy.signal import resample_poly
 
-from constants.config import CLEAR_FILE, CLEAR_REPO
+from constants.config import CLEAR_FILE, CLEAR_REPO, max_model_threads
 
 MODEL_RATE = 48_000
 OUT_RATE = 16_000
@@ -38,9 +38,10 @@ def _as_real(x: np.ndarray) -> np.ndarray:
 
 
 class ClearEnhancer:
-    def __init__(self, threads: int = 4):
+    def __init__(self, threads: int | None = None):
         opts = ort.SessionOptions()
-        opts.intra_op_num_threads = min(threads, os.cpu_count() or threads)
+        limit = max_model_threads() if threads is None else threads
+        opts.intra_op_num_threads = min(limit, max_model_threads())
         self._session = ort.InferenceSession(
             model_path(), opts, providers=["CPUExecutionProvider"]
         )

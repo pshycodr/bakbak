@@ -1,4 +1,3 @@
-import os
 import re
 from typing import cast
 
@@ -6,12 +5,12 @@ from huggingface_hub import hf_hub_download
 from llama_cpp import Llama
 from llama_cpp.llama_types import CreateCompletionResponse
 
+from constants.config import max_model_threads
 from models.auto_style import Style, decide
 
 REPO = "superwhisper/s1-mini-GGUF"
 FILE = "s1-mini-q4_k_m.gguf"
 CTX = 4096
-THREADS = 4
 MAX_NEW_TOKENS = 1024
 CHUNK_WORDS = 200
 MIN_RATIO, MAX_RATIO = 0.4, 1.5  # input / output words
@@ -57,11 +56,12 @@ class S1Formatter:
     def __init__(
         self,
         style: Style | None = None,
-        threads: int = THREADS,
+        threads: int | None = None,
         preload: bool = True,
     ):
         self._style = style
-        self._threads = min(threads, os.cpu_count() or threads)
+        limit = max_model_threads() if threads is None else threads
+        self._threads = min(limit, max_model_threads())
         self._llm: Llama | None = None
         if preload:
             self.load()

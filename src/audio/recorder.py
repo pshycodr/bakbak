@@ -1,55 +1,40 @@
-import os
-import tempfile
-import threading
+import queue
 from collections.abc import Callable
 
 import numpy as np
 import sounddevice as sd
-import soundfile as sf
 
-from constants.config import MIN_RECORD_SECONDS, RECORD_BLOCK_SIZE, RECORD_SAMPLE_RATE
+from constants.config import RECORD_BLOCK_SIZE, RECORD_SAMPLE_RATE
+
+END = object()
 
 
 class Recorder:
-    """Captures mono microphone audio while exposing live snapshots and RMS levels."""
+    """Streams mono microphone audio into a queue while reporting RMS levels."""
 
     def __init__(
         self,
         sample_rate: int = RECORD_SAMPLE_RATE,
         block_size: int = RECORD_BLOCK_SIZE,
-        min_seconds: float = MIN_RECORD_SECONDS,
     ) -> None:
         self._sample_rate = sample_rate
         self._block_size = block_size
-        self._min_seconds = min_seconds
-        self._lock = threading.Lock()
-        self._chunks: list[np.ndarray] = []
-        self._total_samples = 0
         self._stream: sd.InputStream | None = None
+        self._session_id = 0
 
     @property
     def sample_rate(self) -> int:
         return self._sample_rate
 
-    def duration_seconds(self) -> float:
-        with self._lock:
-            return self._total_samples / self._sample_rate
-
-    def read_since(self, start_sample: int = 0) -> tuple[np.ndarray, int]:
-        with self._lock:
-            total = self._total_samples
-            if start_sample >= total or not self._chunks:
-                return np.empty(0, dtype=np.float32), total
-            audio = np.concatenate(self._chunks)
-        return audio[start_sample:], total
-
-    def start(self, on_level: Callable[[float], None] | None = None) -> None:
+    def start(
+        self,
+        session_id: int,
+        audio_q: queue.Queue,
+        on_level: Callable[[float], None] | None = None,
+    ) -> None:
         if self._stream is not None:
             return
-
-        with self._lock:
-            self._chunks = []
-            self._total_samples = 0
+        self._session_id = session_id
 
         def callback(
             indata: np.ndarray,
@@ -59,9 +44,7 @@ class Recorder:
         ) -> None:
             del frames, time_info, status
             mono = indata[:, 0].copy()
-            with self._lock:
-                self._chunks.append(mono)
-                self._total_samples += mono.size
+            audio_q.put((session_id, mono))
             if on_level is not None:
                 rms = float(np.sqrt(np.mean(mono * mono)))
                 on_level(rms)
@@ -76,28 +59,11 @@ class Recorder:
         stream.start()
         self._stream = stream
 
-    def stop_array(self) -> np.ndarray:
+    def stop(self, audio_q: queue.Queue | None = None) -> None:
         stream = self._stream
         self._stream = None
         if stream is not None:
             stream.stop()
             stream.close()
-
-        with self._lock:
-            chunks = self._chunks
-            self._chunks = []
-            self._total_samples = 0
-
-        if not chunks:
-            return np.empty(0, dtype=np.float32)
-        return np.concatenate(chunks)
-
-    def stop(self) -> str | None:
-        audio = self.stop_array()
-        if audio.size < int(self._sample_rate * self._min_seconds):
-            return None
-
-        fd, path = tempfile.mkstemp(suffix=".wav", prefix="rec_")
-        os.close(fd)
-        sf.write(path, audio, self._sample_rate, subtype="PCM_16")
-        return path
+            if audio_q is not None:
+                audio_q.put((self._session_id, END))

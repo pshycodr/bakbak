@@ -44,3 +44,7 @@ AUTO_PASTE = True
 PASTE_MODIFIERS = ("ctrl",)
 
 HOTKEY = os.environ.get("BAKBAK_HOTKEY", "ctrl+alt+space")
+
+
+def max_model_threads() -> int:
+    return max(1, (os.cpu_count() or 4) - 2)
