@@ -23,7 +23,9 @@ class LanguageDetector:
             raise ValueError(f"no audio in {path}")
         return self.detect_array(audio, SAMPLE_RATE)
 
-    def detect_array(self, audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> str:
+    def detect_probs(
+        self, audio: np.ndarray, sample_rate: int = SAMPLE_RATE
+    ) -> dict[str, float]:
         if audio.size == 0:
             raise ValueError("no audio to detect language")
         samples = audio.astype(np.float32, copy=False)
@@ -33,7 +35,10 @@ class LanguageDetector:
                 samples, SAMPLE_RATE // divisor, sample_rate // divisor
             ).astype(np.float32)
         _, _, probs = self._model.detect_language(samples[: self._samples])
-        return self._choose(dict(probs))
+        return dict(probs)
+
+    def detect_array(self, audio: np.ndarray, sample_rate: int = SAMPLE_RATE) -> str:
+        return self._choose(self.detect_probs(audio, sample_rate))
 
     def _choose(self, probs: dict) -> str:
         scores = {code: probs.get(code, 0.0) for code in ("en", *INDIC)}

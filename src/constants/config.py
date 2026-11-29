@@ -26,9 +26,19 @@ RECORD_SAMPLE_RATE = 48_000
 RECORD_BLOCK_SIZE = 512
 MIN_RECORD_SECONDS = 0.4
 DETECT_SECONDS = 5.0
+MIN_SPEECH_SECONDS = 1.0
+MIN_DETECT_CONFIDENCE = 0.7
 LIVE_CHUNK_SECONDS = 1.0
 MAX_CHUNK_SECONDS = 15.0
 VAD_MIN_SILENCE_MS = 500
+
+ENABLED_LANGUAGES = frozenset(
+    lang.strip()
+    for lang in os.environ.get(
+        "BAKBAK_LANGUAGES", "en,hi,bn,as,gu,kn,ml,mr,pa,ta,te"
+    ).split(",")
+    if lang.strip()
+)
 
 AUTO_PASTE = True
 PASTE_MODIFIERS = ("ctrl",)
