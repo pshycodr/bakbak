@@ -1,5 +1,6 @@
 import logging
 import math
+import multiprocessing
 import queue
 import threading
 import time
@@ -19,7 +20,7 @@ from constants.config import (
     RECORD_SAMPLE_RATE,
     VAD_MIN_SILENCE_MS,
 )
-from core.pipeline import Pipeline
+from core.pipeline import Pipeline, build_pipeline
 from system import output
 
 logger = logging.getLogger(__name__)
@@ -108,7 +109,7 @@ class CleanerWorker(threading.Thread):
                 break
             session_id, payload = item
             try:
-                self._handle(session_id, payload)
+                self._process(session_id, payload)
             except Exception:
                 logger.exception("cleaner failed for session %s", session_id)
                 state = self._states.get(session_id)
@@ -120,7 +121,7 @@ class CleanerWorker(threading.Thread):
                 self._partial_slot.clear(session_id)
                 self._clean_q.put(("error", session_id, "Cleaning failed"))
 
-    def _handle(self, session_id: int, payload: object) -> None:
+    def _process(self, session_id: int, payload: object) -> None:
         if isinstance(payload, tuple) and payload[0] == "begin":
             vad = self._vad_factory() if self._vad_factory is not None else None
             self._states[session_id] = _CleanerState(
@@ -133,7 +134,7 @@ class CleanerWorker(threading.Thread):
         if state is None:
             return
 
-        if payload is END:
+        if isinstance(payload, str) and payload == END:
             self._finish_session(session_id, state)
             return
 
@@ -269,13 +270,13 @@ class TranscriberWorker(threading.Thread):
                 break
             kind, session_id, *payload = item
             try:
-                self._handle(kind, session_id, payload)
+                self._process(kind, session_id, payload)
             except Exception:
                 logger.exception("transcriber failed for session %s", session_id)
                 self._cleanup_session(session_id)
                 self._post_to_ui("error", session_id, "Transcription failed")
 
-    def _handle(self, kind: str, session_id: int, payload: list) -> None:
+    def _process(self, kind: str, session_id: int, payload: list) -> None:
         if kind == "too_short":
             self._post_to_ui("too_short", session_id, None)
             return
@@ -346,3 +347,69 @@ class TranscriberWorker(threading.Thread):
             _, handle, _ = entry
             handle.release()
         self._pipeline.formatter.release()
+
+
+def _worker_process_main(
+    audio_q,
+    ui_q,
+    pipeline_factory: Callable[[], Pipeline] = build_pipeline,
+) -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    pipeline = pipeline_factory()
+    clean_q: queue.Queue = queue.Queue()
+    partial_slot = PartialSlot()
+
+    cleaner = CleanerWorker(pipeline, audio_q, clean_q, partial_slot)
+    transcriber = TranscriberWorker(
+        pipeline,
+        clean_q,
+        partial_slot,
+        lambda kind, sid, payload: ui_q.put((kind, sid, payload)),
+    )
+    cleaner.start()
+    transcriber.start()
+    cleaner.join()
+    clean_q.put(None)
+    transcriber.join()
+
+
+class WorkerSupervisor:
+    """Runs CleanerWorker and TranscriberWorker in a dedicated spawned process."""
+
+    def __init__(
+        self,
+        post_to_ui: Callable[[str, int, object], None],
+        pipeline_factory: Callable[[], Pipeline] = build_pipeline,
+    ) -> None:
+        ctx = multiprocessing.get_context("spawn")
+        self.audio_q = ctx.Queue()
+        self._ui_q = ctx.Queue()
+        self._post_to_ui = post_to_ui
+        self._process = ctx.Process(
+            target=_worker_process_main,
+            args=(self.audio_q, self._ui_q, pipeline_factory),
+            daemon=True,
+        )
+        self._bridge = threading.Thread(
+            target=self._pump_ui, daemon=True, name="ui-queue-bridge"
+        )
+
+    def start(self) -> None:
+        self._process.start()
+        self._bridge.start()
+
+    def stop(self) -> None:
+        self.audio_q.put(None)
+        self._ui_q.put(None)
+        self._process.join(timeout=2.0)
+        if self._process.is_alive():
+            self._process.terminate()
+        self._bridge.join(timeout=1.0)
+
+    def _pump_ui(self) -> None:
+        while True:
+            item = self._ui_q.get()
+            if item is None:
+                break
+            kind, sid, payload = item
+            self._post_to_ui(kind, sid, payload)
