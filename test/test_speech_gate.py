@@ -1,16 +1,17 @@
-import queue
 import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+from PySide6.QtCore import QCoreApplication
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from audio.recorder import END
 from audio.speech_gate import FRAME_SAMPLES, SAMPLE_RATE, SpeechGate, choose_language
-from core.workers import CleanerWorker, PartialSlot, TranscriberWorker
+from core.live_session import LiveSession
+
+_APP = QCoreApplication.instance() or QCoreApplication([])
 
 
 class FakeHandle:
@@ -69,6 +70,27 @@ class FakePipeline:
         self.formatter = FakeHandle(None)
 
 
+class ScriptedRecorder:
+    sample_rate = SAMPLE_RATE
+
+    def __init__(self, chunks: list[np.ndarray]) -> None:
+        self._chunks = chunks
+        self._index = 0
+        self._buffer = np.empty(0, dtype=np.float32)
+
+    def read_since(self, start_sample: int) -> tuple[np.ndarray, int]:
+        if self._index < len(self._chunks):
+            self._buffer = np.concatenate([self._buffer, self._chunks[self._index]])
+            self._index += 1
+        return self._buffer[start_sample:], self._buffer.size
+
+    def stop_array(self) -> np.ndarray:
+        while self._index < len(self._chunks):
+            self._buffer = np.concatenate([self._buffer, self._chunks[self._index]])
+            self._index += 1
+        return self._buffer
+
+
 def _energy_vad(frame: np.ndarray) -> float:
     return 1.0 if float(np.max(np.abs(frame))) > 0.1 else 0.0
 
@@ -81,64 +103,38 @@ def _silence(seconds: float) -> np.ndarray:
     return np.zeros(int(seconds * SAMPLE_RATE), dtype=np.float32)
 
 
-def _run_session(
-    chunks: list[np.ndarray],
-    probs: dict[str, float],
-    fallback: str = "en",
-) -> tuple[list[tuple[str, int, object]], FakePipeline]:
-    audio_q: queue.Queue = queue.Queue()
-    clean_q: queue.Queue = queue.Queue()
-    slot = PartialSlot()
-    pipeline = FakePipeline(probs)
-    events: list[tuple[str, int, object]] = []
-
-    cleaner = CleanerWorker(
-        pipeline,
-        audio_q,
-        clean_q,
-        slot,
-        sample_rate=SAMPLE_RATE,
-        vad_factory=lambda: _energy_vad,
-    )
-    transcriber = TranscriberWorker(
-        pipeline,
-        clean_q,
-        slot,
-        lambda kind, sid, payload: events.append((kind, sid, payload)),
-    )
-    cleaner.start()
-    transcriber.start()
-
-    audio_q.put((1, ("begin", fallback)))
-    for chunk in chunks:
-        audio_q.put((1, chunk))
-    audio_q.put((1, END))
-
-    audio_q.put(None)
-    cleaner.join(timeout=5.0)
-    clean_q.put(None)
-    transcriber.join(timeout=5.0)
-    return events, pipeline
-
-
-class WorkerPipelineTests(unittest.TestCase):
+class SpeechGateTests(unittest.TestCase):
     def test_ten_seconds_silence_pastes_nothing(self) -> None:
-        with patch("core.workers.output.deliver", return_value=True) as deliver:
-            events, pipeline = _run_session([_silence(10.0)], {"hi": 0.9, "en": 0.1})
+        recorder = ScriptedRecorder([_silence(10.0)])
+        pipeline = FakePipeline({"hi": 0.9, "en": 0.1})
+        session = LiveSession(pipeline, recorder, fallback="en", vad=_energy_vad)
+        results: list[tuple[str, str, bool]] = []
+        too_short: list[bool] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+        session.too_short.connect(lambda: too_short.append(True))
+        session.request_stop()
+
+        with patch("core.live_session.output.deliver", return_value=True) as deliver:
+            session.run()
 
         deliver.assert_not_called()
-        self.assertEqual([e[0] for e in events], ["too_short"])
+        self.assertEqual(results, [])
+        self.assertEqual(too_short, [True])
         self.assertEqual(pipeline.detector_impl.calls, [])
 
     def test_two_seconds_english_then_long_silence_detects_english(self) -> None:
-        with patch("core.workers.output.deliver", return_value=True):
-            events, pipeline = _run_session(
-                [_speech(2.0), _silence(8.0)], {"en": 0.9, "hi": 0.1}, fallback="hi"
-            )
+        recorder = ScriptedRecorder([_speech(2.0), _silence(8.0)])
+        pipeline = FakePipeline({"en": 0.9, "hi": 0.1})
+        session = LiveSession(pipeline, recorder, fallback="hi", vad=_energy_vad)
+        results: list[tuple[str, str, bool]] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+        session.request_stop()
 
-        finals = [e for e in events if e[0] == "final"]
-        self.assertEqual(len(finals), 1)
-        self.assertEqual(finals[0][2][0], "en")
+        with patch("core.live_session.output.deliver", return_value=True):
+            session.run()
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0][0], "en")
         self.assertEqual(len(pipeline.detector_impl.calls), 1)
         self.assertLess(pipeline.detector_impl.calls[0], 3 * SAMPLE_RATE)
 
@@ -174,25 +170,19 @@ class WorkerPipelineTests(unittest.TestCase):
 
     def test_short_word_uses_fallback_language(self) -> None:
         short_word = np.full(FRAME_SAMPLES * 10, 0.5, dtype=np.float32)
-        with patch("core.workers.output.deliver", return_value=True):
-            events, pipeline = _run_session(
-                [short_word], {"hi": 0.99, "en": 0.01}, fallback="bn"
-            )
+        recorder = ScriptedRecorder([short_word])
+        pipeline = FakePipeline({"hi": 0.99, "en": 0.01})
+        session = LiveSession(pipeline, recorder, fallback="bn", vad=_energy_vad)
+        results: list[tuple[str, str, bool]] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+        session.request_stop()
 
-        finals = [e for e in events if e[0] == "final"]
-        self.assertEqual(len(finals), 1)
-        self.assertEqual(finals[0][2][0], "bn")
+        with patch("core.live_session.output.deliver", return_value=True):
+            session.run()
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0][0], "bn")
         self.assertEqual(pipeline.detector_impl.calls, [])
-
-    def test_partial_slot_keeps_only_newest_chunk(self) -> None:
-        slot = PartialSlot()
-        self.assertTrue(slot.set(1, np.ones(100, dtype=np.float32)))
-        self.assertFalse(slot.set(1, np.full(200, 2.0, dtype=np.float32)))
-        taken = slot.take(1)
-        self.assertIsNotNone(taken)
-        assert taken is not None
-        self.assertEqual(taken.size, 200)
-        self.assertIsNone(slot.take(1))
 
 
 if __name__ == "__main__":

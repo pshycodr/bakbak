@@ -6,7 +6,7 @@ import sounddevice as sd
 
 from constants.config import RECORD_BLOCK_SIZE, RECORD_SAMPLE_RATE
 
-END = "__END__"
+END = object()
 
 
 class Recorder:

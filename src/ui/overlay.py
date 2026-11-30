@@ -70,7 +70,6 @@ class Bubble(QWidget):
         self._font = QFont()
         self._font.setPointSize(10)
         self._font.setWeight(QFont.Weight.Medium)
-        QFontMetrics(self._font).height()
 
         self._timer = QTimer(self)
         self._timer.setInterval(16)
