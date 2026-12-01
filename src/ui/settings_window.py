@@ -3,7 +3,7 @@ from typing import cast
 
 import sounddevice as sd
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent, QGuiApplication
+from PySide6.QtGui import QCloseEvent, QCursor, QGuiApplication, QShowEvent
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -86,8 +86,14 @@ class SettingsWindow(QMainWindow):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("BakBak Settings")
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.WindowTitleHint
+            | Qt.WindowType.WindowCloseButtonHint
+        )
         self.resize(820, 580)
         self.setMinimumSize(680, 480)
+        self._centered = False
 
         self._nav_buttons: list[tuple[str, QPushButton]] = []
         self._toggles: list[ToggleSwitch] = []
@@ -121,6 +127,20 @@ class SettingsWindow(QMainWindow):
         QGuiApplication.styleHints().colorSchemeChanged.connect(
             lambda _scheme: self.apply_theme()
         )
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        if not self._centered:
+            self._centered = True
+            screen = (
+                QGuiApplication.screenAt(QCursor.pos())
+                or QGuiApplication.primaryScreen()
+            )
+            geo = screen.availableGeometry()
+            self.move(
+                geo.center().x() - self.width() // 2,
+                geo.center().y() - self.height() // 2,
+            )
 
     def allow_close(self) -> None:
         self._quit_requested = True
