@@ -79,11 +79,11 @@ def build_pipeline() -> Pipeline:
                 name,
                 device="cpu",
                 compute_type="int8",
-                cpu_threads=8,
+                cpu_threads=4,
                 local_files_only=True,
             )
         except (OSError, RuntimeError):
-            return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=8)
+            return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=4)
 
     def _load_hima_from(model_dir: str):
         import torch
