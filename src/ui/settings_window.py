@@ -91,8 +91,8 @@ class SettingsWindow(QMainWindow):
             | Qt.WindowType.WindowTitleHint
             | Qt.WindowType.WindowCloseButtonHint
         )
-        self.resize(820, 580)
-        self.setMinimumSize(680, 480)
+        self.resize(960, 680)
+        self.setMinimumSize(760, 540)
         self._centered = False
 
         self._nav_buttons: list[tuple[str, QPushButton]] = []
@@ -158,17 +158,17 @@ class SettingsWindow(QMainWindow):
         for icon_name, btn in self._nav_buttons:
             is_active = bool(btn.property("active"))
             color = palette.accent if is_active else palette.muted
-            btn.setIcon(svg_icon(icon_name, color, 18))
+            btn.setIcon(svg_icon(icon_name, color, 20))
         for toggle in self._toggles:
             toggle.set_theme_palette(palette)
 
     def _build_sidebar(self) -> QWidget:
         sidebar = QWidget()
         sidebar.setObjectName("Sidebar")
-        sidebar.setFixedWidth(210)
+        sidebar.setFixedWidth(240)
         col = QVBoxLayout(sidebar)
-        col.setContentsMargins(12, 16, 12, 16)
-        col.setSpacing(4)
+        col.setContentsMargins(14, 20, 14, 20)
+        col.setSpacing(6)
 
         brand = QLabel("BakBak")
         brand.setObjectName("SidebarBrand")
@@ -205,7 +205,7 @@ class SettingsWindow(QMainWindow):
             btn.style().unpolish(btn)
             btn.style().polish(btn)
             btn.setIcon(
-                svg_icon(icon_name, palette.accent if active else palette.muted, 18)
+                svg_icon(icon_name, palette.accent if active else palette.muted, 20)
             )
 
     @staticmethod
@@ -221,8 +221,8 @@ class SettingsWindow(QMainWindow):
         page = QWidget()
         page.setObjectName("ScrollContent")
         col = QVBoxLayout(page)
-        col.setContentsMargins(24, 22, 24, 24)
-        col.setSpacing(12)
+        col.setContentsMargins(28, 26, 28, 28)
+        col.setSpacing(14)
 
         head = QLabel(title)
         head.setObjectName("PageTitle")

@@ -150,30 +150,31 @@ def build_stylesheet(palette: ThemePalette) -> str:
     QMainWindow, QWidget#SettingsRoot {{
         background-color: {palette.bg};
         color: {palette.text};
-        font-size: 13px;
+        font-size: 15px;
     }}
     QWidget#Sidebar {{
         background-color: {palette.sidebar_bg};
         border-right: 1px solid {palette.card_border};
     }}
     QLabel#SidebarBrand {{
-        font-size: 16px;
+        font-size: 20px;
         font-weight: 700;
         color: {palette.text};
-        padding: 4px 8px;
+        padding: 4px 10px;
     }}
     QLabel#SidebarSubtitle {{
-        font-size: 11px;
+        font-size: 13px;
         color: {palette.muted};
-        padding: 0px 8px 8px 8px;
+        padding: 0px 10px 10px 10px;
     }}
     QPushButton#NavButton {{
         text-align: left;
-        padding: 9px 12px;
-        border-radius: 8px;
+        padding: 11px 14px;
+        border-radius: 10px;
         border: 2px solid transparent;
         background-color: transparent;
         color: {palette.muted};
+        font-size: 14px;
         font-weight: 500;
     }}
     QPushButton#NavButton:hover {{
@@ -193,16 +194,16 @@ def build_stylesheet(palette: ThemePalette) -> str:
         border: none;
     }}
     QLabel#PageTitle {{
-        font-size: 20px;
+        font-size: 24px;
         font-weight: 700;
         color: {palette.text};
     }}
     QLabel#PageSubtitle {{
-        font-size: 12px;
+        font-size: 14px;
         color: {palette.muted};
     }}
     QLabel#SectionTitle {{
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 600;
         color: {palette.muted};
         padding-top: 4px;
@@ -219,24 +220,24 @@ def build_stylesheet(palette: ThemePalette) -> str:
         min-height: 1px;
     }}
     QLabel#SettingTitle {{
-        font-size: 13px;
+        font-size: 15px;
         font-weight: 600;
         color: {palette.text};
     }}
     QLabel#SettingHelper {{
-        font-size: 12px;
+        font-size: 13px;
         color: {palette.muted};
     }}
     QLabel#EnvBadge {{
-        font-size: 11px;
+        font-size: 12px;
         font-weight: 600;
         color: {palette.accent};
         background-color: {palette.accent_soft};
         border-radius: 6px;
-        padding: 2px 8px;
+        padding: 3px 9px;
     }}
     QLabel#StatusNote {{
-        font-size: 11px;
+        font-size: 12px;
         color: {palette.muted};
     }}
     QComboBox, QSpinBox, QPushButton#ControlButton {{
@@ -244,11 +245,12 @@ def build_stylesheet(palette: ThemePalette) -> str:
         color: {palette.text};
         border: 1px solid {palette.control_border};
         border-radius: 8px;
-        padding: 6px 12px;
-        min-height: 20px;
+        padding: 8px 14px;
+        min-height: 24px;
+        font-size: 14px;
     }}
     QComboBox {{
-        min-width: 150px;
+        min-width: 190px;
     }}
     QComboBox:hover, QSpinBox:hover, QPushButton#ControlButton:hover {{
         background-color: {palette.control_hover};
@@ -283,7 +285,8 @@ def build_stylesheet(palette: ThemePalette) -> str:
         color: #FFFFFF;
         border: 2px solid transparent;
         border-radius: 8px;
-        padding: 7px 14px;
+        padding: 9px 16px;
+        font-size: 14px;
         font-weight: 600;
     }}
     QPushButton#DangerButton:hover {{
@@ -303,8 +306,13 @@ def build_stylesheet(palette: ThemePalette) -> str:
     }}
     QCheckBox {{
         color: {palette.text};
-        spacing: 8px;
+        spacing: 10px;
+        font-size: 14px;
         font-weight: 500;
+    }}
+    QCheckBox::indicator {{
+        width: 18px;
+        height: 18px;
     }}
     QCheckBox:focus {{
         outline: none;

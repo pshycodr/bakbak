@@ -59,7 +59,7 @@ class ToggleSwitch(QAbstractButton):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setCheckable(True)
-        self.setFixedSize(44, 24)
+        self.setFixedSize(50, 28)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._offset = 0.0
@@ -94,7 +94,7 @@ class ToggleSwitch(QAbstractButton):
         self._anim.start()
 
     def sizeHint(self) -> QSize:
-        return QSize(44, 24)
+        return QSize(50, 28)
 
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
@@ -299,8 +299,8 @@ class SettingCard(QFrame):
         super().__init__(parent)
         self.setObjectName("SettingCard")
         self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(16, 14, 16, 14)
-        self._layout.setSpacing(12)
+        self._layout.setContentsMargins(20, 16, 20, 16)
+        self._layout.setSpacing(14)
 
     def add_row(self, widget: QWidget) -> None:
         if self._layout.count() > 0:
