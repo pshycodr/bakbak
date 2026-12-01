@@ -7,7 +7,6 @@ from constants.config import (
     INDIC_LANGUAGE_MODEL,
     WISPER_MODEL_DETECTION,
     WISPER_MODEL_TRANSCRIPTION,
-    max_model_threads,
 )
 from models.clear import ClearEnhancer
 
@@ -66,15 +65,12 @@ def build_pipeline() -> Pipeline:
     def whisper(name):
         from faster_whisper import WhisperModel
 
-        return WhisperModel(
-            name, device="cpu", compute_type="int8", cpu_threads=max_model_threads()
-        )
+        return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=8)
 
     def hima():
         import torch
         from transformers import AutoModel
 
-        torch.set_num_threads(max_model_threads())
         model = AutoModel.from_pretrained(
             INDIC_LANGUAGE_MODEL, trust_remote_code=True, dtype=torch.float32
         ).eval()
