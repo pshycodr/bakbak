@@ -1,8 +1,4 @@
-import os
-import tempfile
-
 import numpy as np
-import soundfile as sf
 
 
 class WhisperEngine:
@@ -38,7 +34,10 @@ class HimaEngine:
         self._model = None
 
     def transcribe(self, path: str, language: str) -> str:
-        result = self._model.transcribe(path, language=language, style=self._style)
+        import torch
+
+        with torch.inference_mode():
+            result = self._model.transcribe(path, language=language, style=self._style)
         return str(result).strip()
 
     def transcribe_array(self, audio_16k: np.ndarray, language: str) -> str:
@@ -46,13 +45,13 @@ class HimaEngine:
             return ""
         if audio_16k.size < 16_000:
             audio_16k = np.pad(audio_16k, (0, 16_000 - audio_16k.size))
-        fd, path = tempfile.mkstemp(suffix=".wav", prefix="hima_")
-        os.close(fd)
-        try:
-            sf.write(path, audio_16k, 16_000, subtype="PCM_16")
-            return self.transcribe(path, language)
-        finally:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
+        import torch
+
+        with torch.inference_mode():
+            result = self._model.transcribe(
+                audio_16k.astype(np.float32, copy=False),
+                language=language,
+                style=self._style,
+                sampling_rate=16_000,
+            )
+        return str(result).strip()

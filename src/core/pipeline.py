@@ -74,16 +74,43 @@ def build_pipeline() -> Pipeline:
     def whisper(name):
         from faster_whisper import WhisperModel
 
-        return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=8)
+        try:
+            return WhisperModel(
+                name,
+                device="cpu",
+                compute_type="int8",
+                cpu_threads=8,
+                local_files_only=True,
+            )
+        except (OSError, RuntimeError):
+            return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=8)
 
-    def hima():
+    def _load_hima_from(model_dir: str):
         import torch
         from transformers import AutoModel
 
+        # Process-global setting; Hima ASR is the only PyTorch model in this process.
+        torch.set_num_threads(4)
         model = AutoModel.from_pretrained(
-            INDIC_LANGUAGE_MODEL, trust_remote_code=True, dtype=torch.float32
+            model_dir,
+            trust_remote_code=True,
+            dtype=torch.float32,
+            local_files_only=True,
+            low_cpu_mem_usage=True,
         ).eval()
+        if hasattr(model, "_get_helpers"):
+            model._get_helpers()
         return HimaEngine(model)
+
+    def hima():
+        from huggingface_hub import snapshot_download
+
+        try:
+            model_dir = snapshot_download(INDIC_LANGUAGE_MODEL, local_files_only=True)
+            return _load_hima_from(model_dir)
+        except OSError:
+            model_dir = snapshot_download(INDIC_LANGUAGE_MODEL)
+            return _load_hima_from(model_dir)
 
     return Pipeline(
         OnDemand("clear", ClearEnhancer),
