@@ -152,6 +152,9 @@ class Bubble(QWidget):
         self.setFixedSize(target_w, target_h)
         self.setGeometry(x, y, target_w, target_h)
 
+    def reposition(self) -> None:
+        self._sync_geometry()
+
     def _reposition(self) -> None:
         self._sync_geometry()
 

@@ -5,20 +5,38 @@ import sys
 if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from audio.recorder import Recorder
-from constants.config import AUTO_PASTE, HOTKEY
+from constants.settings import settings
 from core.live_session import LiveSession
 from core.pipeline import Pipeline, build_pipeline
+from system import autostart
 from system.hotkey import HotkeyListener
+from system.single_instance import SingleInstanceServer, notify_running
 from ui.overlay import Bubble
+from ui.settings_window import SettingsWindow
+
+
+def _make_tray_icon() -> QIcon:
+    pix = QPixmap(64, 64)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(30, 30, 36))
+    p.drawEllipse(2, 2, 60, 60)
+    p.setBrush(QColor(255, 255, 255))
+    for i, height in enumerate((14, 28, 40, 28, 14)):
+        p.drawRoundedRect(14 + i * 8, 32 - height // 2, 5, height, 2.5, 2.5)
+    p.end()
+    return QIcon(pix)
 
 
 class LiveApp(QObject):
-    """Coordinates push-to-talk recording, live transcription, and pill feedback."""
+    """Coordinates push-to-talk recording, live transcription, tray, and settings."""
 
     level_received = Signal(float)
 
@@ -27,14 +45,21 @@ class LiveApp(QObject):
         self._pipeline = pipeline
         self._bubble = Bubble()
         self._recorder = Recorder()
-        self._listener = HotkeyListener()
+        self._listener = self._make_listener()
         self._session: LiveSession | None = None
-        self._last_language = "en"
+        self._last_language = settings.fallback_language
+        self._pending_hotkey_reload = False
+        self._settings_window: SettingsWindow | None = None
 
         self.level_received.connect(self._bubble.push_level)
-        self._listener.pressed.connect(self._on_press)
-        self._listener.released.connect(self._on_release)
-        self._listener.failed.connect(self._on_listener_failed)
+        settings.subscribe(self._on_settings_changed)
+
+    def _make_listener(self) -> HotkeyListener:
+        listener = HotkeyListener()
+        listener.pressed.connect(self._on_press)
+        listener.released.connect(self._on_release)
+        listener.failed.connect(self._on_listener_failed)
+        return listener
 
     def start(self) -> None:
         self._listener.start()
@@ -45,6 +70,40 @@ class LiveApp(QObject):
             self._session.wait(2000)
         self._recorder.stop_array()
         self._listener.stop()
+        if self._settings_window is not None:
+            self._settings_window.allow_close()
+            self._settings_window.close()
+
+    def open_settings(self) -> None:
+        if self._settings_window is None:
+            self._settings_window = SettingsWindow()
+        self._settings_window.sync_from_settings()
+        self._settings_window.show()
+        self._settings_window.raise_()
+        self._settings_window.activateWindow()
+
+    def _reload_hotkey_listener(self) -> None:
+        self._listener.stop()
+        self._listener = self._make_listener()
+        self._listener.start()
+        self._pending_hotkey_reload = False
+
+    def _on_settings_changed(self, changed: set[str]) -> None:
+        if "fallback_language" in changed:
+            self._last_language = settings.fallback_language
+        if "clear_file" in changed:
+            self._pipeline.mark_cleaner_stale()
+        if "whisper_model" in changed:
+            self._pipeline.mark_whisper_stale()
+        if "start_at_login" in changed:
+            autostart.sync_autostart(settings.start_at_login)
+        if "bubble_bottom_margin" in changed and self._bubble.isVisible():
+            self._bubble.reposition()
+        if "hotkey" in changed:
+            if self._session is not None and self._session.isRunning():
+                self._pending_hotkey_reload = True
+            else:
+                self._reload_hotkey_listener()
 
     def _on_press(self) -> None:
         if self._session is not None and self._session.isRunning():
@@ -92,7 +151,7 @@ class LiveApp(QObject):
         if not copied:
             QGuiApplication.clipboard().setText(text)
         print(language, text, sep="\n", flush=True)
-        self._bubble.show_done("Done" if AUTO_PASTE and copied else "Copied")
+        self._bubble.show_done("Done" if settings.auto_paste and copied else "Copied")
 
     def _on_failed(self, message: str) -> None:
         print(f"Pipeline error: {message}", file=sys.stderr)
@@ -104,13 +163,46 @@ class LiveApp(QObject):
 
     def _clear_session(self) -> None:
         self._session = None
+        if self._pending_hotkey_reload:
+            self._reload_hotkey_listener()
 
 
-def run_live() -> int:
+def _build_tray(app: QApplication, live: LiveApp) -> QSystemTrayIcon | None:
+    if not QSystemTrayIcon.isSystemTrayAvailable():
+        return None
+    tray = QSystemTrayIcon(_make_tray_icon(), app)
+    menu = QMenu()
+    menu.addAction("Settings").triggered.connect(live.open_settings)
+    menu.addSeparator()
+    menu.addAction("Quit").triggered.connect(app.quit)
+    tray.setContextMenu(menu)
+    tray.setToolTip("BakBak")
+    tray.activated.connect(
+        lambda reason: (
+            live.open_settings()
+            if reason == QSystemTrayIcon.ActivationReason.Trigger
+            else None
+        )
+    )
+    tray.show()
+    return tray
+
+
+def run_live(open_settings: bool = False) -> int:
     app = QApplication(sys.argv)
+    app.setApplicationName("bakbak")
     app.setQuitOnLastWindowClosed(False)
 
+    if open_settings and notify_running("settings"):
+        return 0
+
     live = LiveApp(build_pipeline())
+    ipc = SingleInstanceServer(app)
+    ipc.open_settings_requested.connect(live.open_settings)
+    ipc.start()
+
+    _tray = _build_tray(app, live)
+    app.aboutToQuit.connect(ipc.stop)
     app.aboutToQuit.connect(live.stop)
 
     signal.signal(signal.SIGINT, lambda *_: app.quit())
@@ -119,5 +211,7 @@ def run_live() -> int:
     keepalive.timeout.connect(lambda: None)
 
     live.start()
-    print(f"Ready. Hold {HOTKEY} to speak.", flush=True)
+    if open_settings:
+        live.open_settings()
+    print(f"Ready. Hold {settings.hotkey} to speak.", flush=True)
     return app.exec()
