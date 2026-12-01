@@ -1,0 +1,101 @@
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PySide6.QtCore import QCoreApplication
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from constants.settings import Settings
+from models.lazy import OnDemand
+
+_APP = QCoreApplication.instance() or QCoreApplication([])
+
+
+class SettingsTests(unittest.TestCase):
+    def test_save_and_reload(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            s1 = Settings(cfg)
+            self.assertEqual(s1.hotkey, "ctrl+alt+space")
+            self.assertEqual(s1.enabled_languages_list, ["en", "hi", "bn"])
+
+            s1.update(
+                hotkey="ctrl+shift+space",
+                auto_paste=False,
+                enabled_languages=["hi", "bn"],
+                fallback_language="hi",
+                clear_file="clear-natural.onnx",
+                whisper_model="medium.en",
+                bubble_bottom_margin=96,
+            )
+
+            s2 = Settings(cfg)
+            self.assertEqual(s2.hotkey, "ctrl+shift+space")
+            self.assertFalse(s2.auto_paste)
+            self.assertEqual(s2.enabled_languages_list, ["hi", "bn"])
+            self.assertEqual(s2.fallback_language, "hi")
+            self.assertEqual(s2.clear_file, "clear-natural.onnx")
+            self.assertEqual(s2.whisper_model, "medium.en")
+            self.assertEqual(s2.bubble_bottom_margin, 96)
+
+    def test_invalid_json_keeps_backup_and_uses_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            cfg.write_text("{not valid json", encoding="utf-8")
+
+            s = Settings(cfg)
+            self.assertEqual(s.hotkey, "ctrl+alt+space")
+            self.assertEqual(s.whisper_model, "small.en")
+            backups = list(Path(tmp).glob("config.invalid.*.json"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), "{not valid json")
+
+    def test_env_overrides_take_precedence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            s = Settings(cfg)
+            s.update(hotkey="ctrl+alt+a", enabled_languages=["en"])
+
+            with patch.dict(
+                os.environ,
+                {"BAKBAK_HOTKEY": "super+space", "BAKBAK_LANGUAGES": "hi,ta"},
+            ):
+                self.assertEqual(s.hotkey, "super+space")
+                self.assertEqual(s.env_override("hotkey"), "BAKBAK_HOTKEY")
+                self.assertEqual(s.enabled_languages, frozenset({"hi", "ta"}))
+                self.assertEqual(
+                    s.env_override("enabled_languages"), "BAKBAK_LANGUAGES"
+                )
+                self.assertEqual(s.fallback_language, "hi")
+
+    def test_mark_stale_defers_while_pinned(self) -> None:
+        loads = 0
+        unloads = 0
+
+        class Dummy:
+            def unload(self) -> None:
+                nonlocal unloads
+                unloads += 1
+
+        def load() -> Dummy:
+            nonlocal loads
+            loads += 1
+            return Dummy()
+
+        od = OnDemand("dummy", load, keep=True)
+        od.acquire()
+        self.assertEqual(loads, 1)
+        od.mark_stale()
+        self.assertEqual(unloads, 0)
+        od.release()
+        self.assertEqual(unloads, 1)
+        od.acquire()
+        self.assertEqual(loads, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

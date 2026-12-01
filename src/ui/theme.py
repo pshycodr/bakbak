@@ -214,6 +214,7 @@ def build_stylesheet(palette: ThemePalette) -> str:
     }}
     QFrame#CardDivider {{
         background-color: {palette.divider};
+        border: none;
         max-height: 1px;
         min-height: 1px;
     }}
@@ -245,6 +246,9 @@ def build_stylesheet(palette: ThemePalette) -> str:
         border-radius: 8px;
         padding: 6px 12px;
         min-height: 20px;
+    }}
+    QComboBox {{
+        min-width: 150px;
     }}
     QComboBox:hover, QSpinBox:hover, QPushButton#ControlButton:hover {{
         background-color: {palette.control_hover};
