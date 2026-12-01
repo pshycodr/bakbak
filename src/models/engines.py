@@ -9,6 +9,13 @@ class WhisperEngine:
     def __init__(self, model) -> None:
         self._model = model
 
+    def unload(self) -> None:
+        if self._model is not None:
+            inner = getattr(self._model, "model", None)
+            if inner is not None and hasattr(inner, "unload_model"):
+                inner.unload_model()
+            self._model = None
+
     def transcribe(self, path: str, language: str) -> str:
         segments, _ = self._model.transcribe(path, language=language)
         return " ".join(s.text.strip() for s in segments).strip()
@@ -26,6 +33,9 @@ class HimaEngine:
     def __init__(self, model, style: str = "mixed") -> None:
         self._model = model
         self._style = style
+
+    def unload(self) -> None:
+        self._model = None
 
     def transcribe(self, path: str, language: str) -> str:
         result = self._model.transcribe(path, language=language, style=self._style)

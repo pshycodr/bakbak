@@ -12,9 +12,16 @@ class LanguageDetector:
     def __init__(
         self, model: WhisperModel, english_threshold: float = 0.80, seconds: int = 5
     ):
-        self._model = model
+        self._model: WhisperModel | None = model
         self._english_threshold = english_threshold
         self._samples = seconds * SAMPLE_RATE
+
+    def unload(self) -> None:
+        if self._model is not None:
+            inner = getattr(self._model, "model", None)
+            if inner is not None and hasattr(inner, "unload_model"):
+                inner.unload_model()
+            self._model = None
 
     def detect(self, path: str) -> str:
         audio = decode_audio(path, sampling_rate=SAMPLE_RATE, split_stereo=False)
@@ -34,6 +41,7 @@ class LanguageDetector:
             samples = resample_poly(
                 samples, SAMPLE_RATE // divisor, sample_rate // divisor
             ).astype(np.float32)
+        assert self._model is not None
         _, _, probs = self._model.detect_language(samples[: self._samples])
         return dict(probs)
 

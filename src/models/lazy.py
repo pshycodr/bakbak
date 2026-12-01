@@ -3,7 +3,7 @@ import gc
 import time
 
 
-def _release_memory() -> None:
+def release_memory() -> None:
     gc.collect()
     try:
         ctypes.CDLL("libc.so.6").malloc_trim(0)
@@ -31,7 +31,7 @@ class OnDemand:
             if hasattr(self._obj, "unload"):
                 self._obj.unload()
             self._obj = None
-            _release_memory()
+            release_memory()
 
     def acquire(self):
         if self._stale and not self._pinned:

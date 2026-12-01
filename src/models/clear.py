@@ -42,10 +42,10 @@ class ClearEnhancer:
     def __init__(self, threads: int = 4):
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = min(threads, os.cpu_count() or threads)
-        self._session = ort.InferenceSession(
+        self._session: ort.InferenceSession | None = ort.InferenceSession(
             model_path(), opts, providers=["CPUExecutionProvider"]
         )
-        self._df = DF(
+        self._df: DF | None = DF(
             sr=MODEL_RATE,
             fft_size=FFT,
             hop_size=HOP,
@@ -53,7 +53,12 @@ class ClearEnhancer:
             min_nb_erb_freqs=2,
         )
 
+    def unload(self) -> None:
+        self._session = None
+        self._df = None
+
     def describe(self) -> str:
+        assert self._session is not None
         ins = [(i.name, i.shape, i.type) for i in self._session.get_inputs()]
         outs = [(o.name, o.shape, o.type) for o in self._session.get_outputs()]
         return f"inputs={ins} outputs={outs}"
@@ -91,6 +96,7 @@ class ClearEnhancer:
         return np.clip(enhanced, -1.0, 1.0).astype(np.float32)
 
     def _enhance(self, audio: np.ndarray) -> np.ndarray:
+        assert self._df is not None and self._session is not None
         n = audio.size
         x = np.pad(audio, (0, FFT)).reshape(1, -1)
 

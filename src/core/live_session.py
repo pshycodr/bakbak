@@ -17,6 +17,7 @@ from constants.config import (
 )
 from constants.settings import settings
 from core.pipeline import Pipeline
+from models.lazy import release_memory
 from system import output
 
 
@@ -187,8 +188,8 @@ class LiveSession(QThread):
                         else np.concatenate([open_16k, rem_16k])
                     )
 
-            self._pipeline.cleaner.release()
             cleaner = None
+            self._pipeline.cleaner.release()
 
             if open_16k.size > 0:
                 self.stage.emit("transcribing")
@@ -199,6 +200,7 @@ class LiveSession(QThread):
                     if tail:
                         committed_parts.append(tail)
 
+            engine = None
             if engine_handle is not None:
                 engine_handle.release()
                 engine_handle = None
@@ -216,11 +218,15 @@ class LiveSession(QThread):
             self._recorder.stop_array()
             self.failed.emit(str(error))
         finally:
+            cleaner = None
+            engine = None
+            open_16k = np.empty(0, dtype=np.float32)
             self._pipeline.detector.release()
             self._pipeline.cleaner.release()
             if engine_handle is not None:
                 engine_handle.release()
             self._pipeline.formatter.release()
+            release_memory()
 
     def _detect_probs(self, audio_16k: np.ndarray) -> dict[str, float]:
         detector = self._pipeline.detector.acquire()
