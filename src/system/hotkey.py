@@ -10,7 +10,7 @@ import evdev
 from evdev import ecodes
 from PySide6.QtCore import QThread, Signal
 
-from constants.config import HOTKEY
+from constants.settings import settings
 
 _GROUPS = {
     "ctrl": ("KEY_LEFTCTRL", "KEY_RIGHTCTRL"),
@@ -57,9 +57,9 @@ class HotkeyListener(QThread):
     released = Signal()
     failed = Signal(str)
 
-    def __init__(self, spec: str = HOTKEY) -> None:
+    def __init__(self, spec: str | None = None) -> None:
         super().__init__()
-        self._groups = parse_chord(spec)
+        self._groups = parse_chord(spec or settings.hotkey)
         self._stop_event = threading.Event()
         self._selector = selectors.DefaultSelector()
         self._devices: dict[str, evdev.InputDevice] = {}

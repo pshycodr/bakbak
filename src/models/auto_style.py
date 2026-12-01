@@ -1,12 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from constants.config import (
-    S1_CONTEXT,
-    S1_DEFAULT_STYLING,
-    S1_STRUCTURE,
-    S1_STYLING,
-)
+from constants.settings import settings
 
 STYLINGS = ("casual", "semi-casual", "semi-formal", "formal")
 STRUCTURES = ("prose", "lists")
@@ -15,7 +10,7 @@ CONTEXTS = ("general", "email")
 
 @dataclass(frozen=True)
 class Style:
-    styling: str = S1_DEFAULT_STYLING
+    styling: str = "semi-formal"
     structure: str = "prose"
     context: str = "general"
     reason: str = ""
@@ -273,7 +268,7 @@ def _detect_styling(text: str, context: str) -> tuple[str, str]:
         return "semi-casual", ", ".join(reasons)
     if score >= 1 or context == "email":
         return "semi-formal", ", ".join(reasons)
-    return S1_DEFAULT_STYLING, ""
+    return settings.s1_default_styling, ""
 
 
 def _check(name: str, value: str, allowed: tuple[str, ...]) -> str:
@@ -290,9 +285,9 @@ def decide(
     context: str | None = None,
 ) -> tuple[Style, str]:
     """Infer s1-mini Style settings from transcript cues and strip spoken directives."""
-    styling = _check("styling", styling or S1_STYLING, STYLINGS)
-    structure = _check("structure", structure or S1_STRUCTURE, STRUCTURES)
-    context = _check("context", context or S1_CONTEXT, CONTEXTS)
+    styling = _check("styling", styling or settings.s1_styling, STYLINGS)
+    structure = _check("structure", structure or settings.s1_structure, STRUCTURES)
+    context = _check("context", context or settings.s1_context, CONTEXTS)
 
     body, spoken_styling, spoken_structure, spoken_context = _strip_directives(text)
     if not body:

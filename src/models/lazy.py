@@ -18,8 +18,25 @@ class OnDemand:
         self._keep = keep
         self._obj = None
         self._pinned = False
+        self._stale = False
+
+    def mark_stale(self) -> None:
+        self._stale = True
+        if not self._pinned and self._obj is not None:
+            self._unload_obj()
+            self._stale = False
+
+    def _unload_obj(self) -> None:
+        if self._obj is not None:
+            if hasattr(self._obj, "unload"):
+                self._obj.unload()
+            self._obj = None
+            _release_memory()
 
     def acquire(self):
+        if self._stale and not self._pinned:
+            self._unload_obj()
+            self._stale = False
         if self._obj is None:
             start = time.perf_counter()
             self._obj = self._load()
@@ -29,11 +46,9 @@ class OnDemand:
 
     def release(self) -> None:
         self._pinned = False
-        if not self._keep and self._obj is not None:
-            if hasattr(self._obj, "unload"):
-                self._obj.unload()
-            self._obj = None
-            _release_memory()
+        if (not self._keep or self._stale) and self._obj is not None:
+            self._unload_obj()
+            self._stale = False
 
     def detect(self, path):
         return self._call("detect", path)
@@ -59,14 +74,19 @@ class OnDemand:
     def _call(self, method: str, *args):
         was_pinned = self._pinned
         try:
+            if self._stale and not was_pinned:
+                self._unload_obj()
+                self._stale = False
             if self._obj is None:
                 start = time.perf_counter()
                 self._obj = self._load()
                 print(f"{self._name} loaded in {time.perf_counter() - start:.2f}s")
             return getattr(self._obj, method)(*args)
         finally:
-            if not self._keep and not was_pinned and self._obj is not None:
-                if hasattr(self._obj, "unload"):
-                    self._obj.unload()
-                self._obj = None
-                _release_memory()
+            if (
+                (not self._keep or self._stale)
+                and not was_pinned
+                and self._obj is not None
+            ):
+                self._unload_obj()
+                self._stale = False

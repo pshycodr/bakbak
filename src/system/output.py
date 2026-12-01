@@ -3,7 +3,7 @@ import shutil
 import subprocess
 import time
 
-from constants.config import AUTO_PASTE, PASTE_MODIFIERS
+from constants.settings import settings
 
 _KEYCODES = {"ctrl": 29, "shift": 42, "alt": 56}
 _KEY_V = 47
@@ -41,7 +41,7 @@ def copy_to_clipboard(text: str) -> bool:
 
 
 def _paste_commands() -> list[list[str]]:
-    mods = list(PASTE_MODIFIERS)
+    mods = list(settings.paste_modifiers)
     wtype = ["wtype"]
     for mod in mods:
         wtype.extend(["-M", mod])
@@ -65,6 +65,6 @@ def paste() -> bool:
 def deliver(text: str) -> bool:
     """Copy text to the clipboard and optionally paste into the focused window."""
     copied = copy_to_clipboard(text)
-    if copied and AUTO_PASTE:
+    if copied and settings.auto_paste:
         paste()
     return copied

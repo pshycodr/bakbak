@@ -11,7 +11,8 @@ from huggingface_hub import hf_hub_download
 from libdf import DF, erb, erb_norm, unit_norm
 from scipy.signal import resample_poly
 
-from constants.config import CLEAR_FILE, CLEAR_REPO
+from constants.config import CLEAR_REPO
+from constants.settings import settings
 
 MODEL_RATE = 48_000
 OUT_RATE = 16_000
@@ -28,9 +29,9 @@ STEP = WIN - 2 * MARGIN
 
 def model_path() -> str:
     try:
-        return hf_hub_download(CLEAR_REPO, CLEAR_FILE, local_files_only=True)
+        return hf_hub_download(CLEAR_REPO, settings.clear_file, local_files_only=True)
     except OSError:
-        return hf_hub_download(CLEAR_REPO, CLEAR_FILE)
+        return hf_hub_download(CLEAR_REPO, settings.clear_file)
 
 
 def _as_real(x: np.ndarray) -> np.ndarray:

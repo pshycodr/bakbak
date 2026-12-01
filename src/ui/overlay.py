@@ -16,12 +16,12 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from constants.config import (
-    BUBBLE_BOTTOM_MARGIN,
     BUBBLE_HEIGHT,
     BUBBLE_TRANSCRIPT_MAX_HEIGHT,
     BUBBLE_TRANSCRIPT_WIDTH,
     BUBBLE_WIDTH,
 )
+from constants.settings import settings
 
 _COLORS = {
     "recording": QColor(255, 255, 255),
@@ -148,7 +148,7 @@ class Bubble(QWidget):
         )
         geo = screen.availableGeometry()
         x = geo.center().x() - target_w // 2
-        y = geo.bottom() - target_h - BUBBLE_BOTTOM_MARGIN
+        y = geo.bottom() - target_h - settings.bubble_bottom_margin
         self.setFixedSize(target_w, target_h)
         self.setGeometry(x, y, target_w, target_h)
 

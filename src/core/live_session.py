@@ -11,11 +11,11 @@ from audio.recorder import Recorder
 from audio.speech_gate import SpeechGate, choose_language
 from audio.vad import find_pause_split, split_chunks_16k
 from constants.config import (
-    ENABLED_LANGUAGES,
     LIVE_CHUNK_SECONDS,
     MAX_CHUNK_SECONDS,
     VAD_MIN_SILENCE_MS,
 )
+from constants.settings import settings
 from core.pipeline import Pipeline
 from system import output
 
@@ -83,7 +83,7 @@ class LiveSession(QThread):
                     lang, confident = choose_language(
                         gate,
                         self._detect_probs,
-                        ENABLED_LANGUAGES,
+                        settings.enabled_languages,
                         self._fallback,
                         released=False,
                     )
@@ -124,19 +124,21 @@ class LiveSession(QThread):
                     text = engine.transcribe_array(closed_chunk, language)
                     if text:
                         committed_parts.append(text)
-                        self.partial_transcript.emit(" ".join(committed_parts))
+                        if settings.show_live_transcript:
+                            self.partial_transcript.emit(" ".join(committed_parts))
                     last_live_at = time.monotonic()
                     continue
 
                 now = time.monotonic()
                 if open_16k.size >= 8_000 and now - last_live_at >= LIVE_CHUNK_SECONDS:
                     provisional = engine.transcribe_array(open_16k, language)
-                    display = (
-                        [*committed_parts, provisional]
-                        if provisional
-                        else committed_parts
-                    )
-                    self.partial_transcript.emit(" ".join(display))
+                    if settings.show_live_transcript:
+                        display = (
+                            [*committed_parts, provisional]
+                            if provisional
+                            else committed_parts
+                        )
+                        self.partial_transcript.emit(" ".join(display))
                     last_live_at = now
                 else:
                     time.sleep(0.1)
@@ -152,7 +154,7 @@ class LiveSession(QThread):
                 lang, confident = choose_language(
                     gate,
                     self._detect_probs,
-                    ENABLED_LANGUAGES,
+                    settings.enabled_languages,
                     self._fallback,
                     released=True,
                 )
@@ -202,7 +204,7 @@ class LiveSession(QThread):
                 engine_handle = None
 
             full_transcript = " ".join(committed_parts).strip()
-            if language == "en" and full_transcript:
+            if language == "en" and full_transcript and settings.enable_formatter:
                 self.stage.emit("formatting")
                 final_text = self._pipeline.formatter.format(full_transcript)
             else:

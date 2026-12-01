@@ -6,8 +6,8 @@ from constants.config import (
     FORMATTER_MODEL,
     INDIC_LANGUAGE_MODEL,
     WISPER_MODEL_DETECTION,
-    WISPER_MODEL_TRANSCRIPTION,
 )
+from constants.settings import settings
 from models.clear import ClearEnhancer
 
 
@@ -41,11 +41,20 @@ class Pipeline:
         finally:
             if clean_path != path:
                 os.remove(clean_path)
-        if language == "en":
+        if language == "en" and settings.enable_formatter:
             if on_stage is not None:
                 on_stage("formatting")
             text = self.formatter.format(text)
         return Result(language, text)
+
+    def mark_cleaner_stale(self) -> None:
+        if hasattr(self.cleaner, "mark_stale"):
+            self.cleaner.mark_stale()
+
+    def mark_whisper_stale(self) -> None:
+        engine = self.transcriber.engine_for("en")
+        if hasattr(engine, "mark_stale"):
+            engine.mark_stale()
 
     def _clean(self, path: str) -> str:
         try:
@@ -77,13 +86,13 @@ def build_pipeline() -> Pipeline:
         return HimaEngine(model)
 
     return Pipeline(
-        OnDemand("clear", ClearEnhancer),  # new first stage
+        OnDemand("clear", ClearEnhancer),
         OnDemand("detector", lambda: LanguageDetector(whisper(WISPER_MODEL_DETECTION))),
         Transcriber(
             {
                 "en": OnDemand(
-                    WISPER_MODEL_TRANSCRIPTION,
-                    lambda: WhisperEngine(whisper(WISPER_MODEL_TRANSCRIPTION)),
+                    "whisper",
+                    lambda: WhisperEngine(whisper(settings.whisper_model)),
                 )
             },
             fallback=OnDemand("hima", hima),
