@@ -24,7 +24,7 @@ from constants import config
 from constants.settings import settings
 from models.auto_style import CONTEXTS, STRUCTURES, STYLINGS
 from system import autostart
-from ui.theme import ThemePalette, build_stylesheet, get_palette, svg_icon
+from ui.theme import build_stylesheet, get_theme, svg_icon
 from ui.widgets import (
     AnimatedStackedWidget,
     SettingCard,
@@ -153,14 +153,15 @@ class SettingsWindow(QMainWindow):
         self.hide()
 
     def apply_theme(self, dark: bool | None = None) -> None:
-        palette: ThemePalette = get_palette(dark)
-        self.setStyleSheet(build_stylesheet(palette))
+        mode = "system" if dark is None else ("dark" if dark else "light")
+        theme = get_theme(mode)
+        self.setStyleSheet(build_stylesheet(theme))
         for icon_name, btn in self._nav_buttons:
             is_active = bool(btn.property("active"))
-            color = palette.accent if is_active else palette.muted
+            color = theme["accent"] if is_active else theme["muted"]
             btn.setIcon(svg_icon(icon_name, color, 20))
         for toggle in self._toggles:
-            toggle.set_theme_palette(palette)
+            toggle.set_theme(theme)
 
     def _build_sidebar(self) -> QWidget:
         sidebar = QWidget()
@@ -198,14 +199,14 @@ class SettingsWindow(QMainWindow):
 
     def _select_page(self, index: int) -> None:
         self._pages.setCurrentIndex(index)
-        palette = get_palette()
+        theme = get_theme()
         for idx, (icon_name, btn) in enumerate(self._nav_buttons):
             active = idx == index
             btn.setProperty("active", active)
             btn.style().unpolish(btn)
             btn.style().polish(btn)
             btn.setIcon(
-                svg_icon(icon_name, palette.accent if active else palette.muted, 20)
+                svg_icon(icon_name, theme["accent"] if active else theme["muted"], 20)
             )
 
     @staticmethod

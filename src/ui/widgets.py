@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ui.theme import ThemePalette, get_palette
+from ui.theme import get_theme
 
 _MODIFIER_KEYS = {
     Qt.Key.Key_Control,
@@ -63,14 +63,14 @@ class ToggleSwitch(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._offset = 0.0
-        self._palette = get_palette()
+        self._theme = get_theme()
         self._anim = QPropertyAnimation(self, b"offset", self)
         self._anim.setDuration(140)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self.toggled.connect(self._animate)
 
-    def set_theme_palette(self, palette: ThemePalette) -> None:
-        self._palette = palette
+    def set_theme(self, theme: dict[str, str]) -> None:
+        self._theme = theme
         self.update()
 
     def _get_offset(self) -> float:
@@ -102,8 +102,11 @@ class ToggleSwitch(QAbstractButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         track = QRectF(2, 2, self.width() - 4, self.height() - 4)
-        bg_hex = self._palette.accent if self.isChecked() else self._palette.toggle_off
-        bg = QColor(bg_hex)
+        if self.isChecked():
+            bg = QColor(self._theme["accent_fill"])
+        else:
+            bg = QColor(self._theme["muted"])
+            bg.setAlphaF(0.35)
         if not self.isEnabled():
             bg.setAlphaF(0.45)
 
@@ -112,7 +115,7 @@ class ToggleSwitch(QAbstractButton):
         p.drawRoundedRect(track, track.height() / 2, track.height() / 2)
 
         if self.hasFocus():
-            p.setPen(QPen(QColor(self._palette.accent), 2))
+            p.setPen(QPen(QColor(self._theme["accent"]), 2))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(
                 QRectF(1, 1, self.width() - 2, self.height() - 2),
@@ -125,7 +128,12 @@ class ToggleSwitch(QAbstractButton):
         x_max = track.right() - knob_d - 2
         kx = x_min + (x_max - x_min) * self._offset
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(self._palette.knob))
+        knob_color = (
+            QColor(self._theme["on_accent"])
+            if self.isChecked()
+            else QColor(self._theme["surface"])
+        )
+        p.setBrush(knob_color)
         p.drawEllipse(QRectF(kx, track.top() + 2, knob_d, knob_d))
         p.end()
 
@@ -320,7 +328,7 @@ class AnimatedStackedWidget(QStackedWidget):
         self._effect.setOpacity(1.0)
         self.setGraphicsEffect(self._effect)
         self._anim = QPropertyAnimation(self._effect, b"opacity", self)
-        self._anim.setDuration(140)
+        self._anim.setDuration(150)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
 
     def setCurrentIndex(self, index: int) -> None:
@@ -331,3 +339,48 @@ class AnimatedStackedWidget(QStackedWidget):
         self._anim.setStartValue(0.65)
         self._anim.setEndValue(1.0)
         self._anim.start()
+
+
+class SegmentedControl(QWidget):
+    """Horizontal segmented button group with keyboard focus and single selection."""
+
+    changed = Signal(str)
+
+    def __init__(
+        self, options: list[tuple[str, str]], parent: QWidget | None = None
+    ) -> None:
+        super().__init__(parent)
+        self._buttons: list[tuple[str, QPushButton]] = []
+        self._value = options[0][0] if options else ""
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        for key, label in options:
+            btn = QPushButton(label)
+            btn.setObjectName("SegmentButton")
+            btn.setCheckable(True)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            btn.clicked.connect(lambda _=False, k=key: self._select(k, emit=True))
+            self._buttons.append((key, btn))
+            layout.addWidget(btn)
+
+        self.set_value(self._value)
+
+    def value(self) -> str:
+        return self._value
+
+    def set_value(self, value: str) -> None:
+        self._value = value
+        for key, btn in self._buttons:
+            btn.setChecked(key == value)
+
+    def _select(self, value: str, emit: bool) -> None:
+        if value == self._value:
+            self.set_value(value)
+            return
+        self.set_value(value)
+        if emit:
+            self.changed.emit(value)

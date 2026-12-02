@@ -5,8 +5,8 @@ import sys
 if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from audio.recorder import Recorder
@@ -18,21 +18,7 @@ from system.hotkey import HotkeyListener
 from system.single_instance import SingleInstanceServer, notify_running
 from ui.overlay import Bubble
 from ui.settings_window import SettingsWindow
-
-
-def _make_tray_icon() -> QIcon:
-    pix = QPixmap(64, 64)
-    pix.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pix)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(30, 30, 36))
-    p.drawEllipse(2, 2, 60, 60)
-    p.setBrush(QColor(255, 255, 255))
-    for i, height in enumerate((14, 28, 40, 28, 14)):
-        p.drawRoundedRect(14 + i * 8, 32 - height // 2, 5, height, 2.5, 2.5)
-    p.end()
-    return QIcon(pix)
+from ui.theme import app_icon
 
 
 class LiveApp(QObject):
@@ -170,7 +156,7 @@ class LiveApp(QObject):
 def _build_tray(app: QApplication, live: LiveApp) -> QSystemTrayIcon | None:
     if not QSystemTrayIcon.isSystemTrayAvailable():
         return None
-    tray = QSystemTrayIcon(_make_tray_icon(), app)
+    tray = QSystemTrayIcon(app_icon(), app)
     menu = QMenu()
     menu.addAction("Settings").triggered.connect(live.open_settings)
     menu.addSeparator()
@@ -191,6 +177,7 @@ def _build_tray(app: QApplication, live: LiveApp) -> QSystemTrayIcon | None:
 def run_live(open_settings: bool = False) -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("bakbak")
+    app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(False)
 
     if open_settings and notify_running("settings"):
