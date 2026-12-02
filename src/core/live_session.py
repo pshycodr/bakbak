@@ -132,7 +132,9 @@ class LiveSession(QThread):
 
                 now = time.monotonic()
                 if open_16k.size >= 8_000 and now - last_live_at >= LIVE_CHUNK_SECONDS:
-                    provisional = engine.transcribe_array(open_16k, language)
+                    provisional = engine.transcribe_array(
+                        open_16k, language, temperature=0.0
+                    )
                     if settings.show_live_transcript:
                         display = (
                             [*committed_parts, provisional]

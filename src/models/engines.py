@@ -16,11 +16,19 @@ class WhisperEngine:
         segments, _ = self._model.transcribe(path, language=language)
         return " ".join(s.text.strip() for s in segments).strip()
 
-    def transcribe_array(self, audio_16k: np.ndarray, language: str) -> str:
+    def transcribe_array(
+        self,
+        audio_16k: np.ndarray,
+        language: str,
+        temperature: float | tuple[float, ...] | None = None,
+    ) -> str:
         if audio_16k.size == 0:
             return ""
+        kwargs: dict[str, object] = {"language": language}
+        if temperature is not None:
+            kwargs["temperature"] = temperature
         segments, _ = self._model.transcribe(
-            audio_16k.astype(np.float32, copy=False), language=language
+            audio_16k.astype(np.float32, copy=False), **kwargs
         )
         return " ".join(s.text.strip() for s in segments).strip()
 
@@ -40,7 +48,13 @@ class HimaEngine:
             result = self._model.transcribe(path, language=language, style=self._style)
         return str(result).strip()
 
-    def transcribe_array(self, audio_16k: np.ndarray, language: str) -> str:
+    def transcribe_array(
+        self,
+        audio_16k: np.ndarray,
+        language: str,
+        temperature: float | tuple[float, ...] | None = None,
+    ) -> str:
+        del temperature
         if audio_16k.size == 0:
             return ""
         if audio_16k.size < 16_000:
