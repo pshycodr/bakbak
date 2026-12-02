@@ -11,10 +11,14 @@ from typing import Any
 from PySide6.QtCore import QStandardPaths
 
 from constants import config
+from constants.validation import ConfigValidation, validate_config
+from models.catalog import any_model_installed
 
 STYLING_OPTIONS = ("casual", "semi-casual", "semi-formal", "formal")
 STRUCTURE_OPTIONS = ("prose", "lists")
 CONTEXT_OPTIONS = ("general", "email")
+THEME_OPTIONS = ("system", "dark", "light")
+ENGLISH_ENGINE_OPTIONS = ("whisper", "hima")
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
@@ -31,6 +35,13 @@ def default_config_path() -> Path:
     if base.name != "bakbak":
         base = base / "bakbak"
     return base / "config.json"
+
+
+def default_models_dir() -> str:
+    env_home = os.environ.get("HF_HOME", "").strip()
+    if env_home:
+        return str(Path(env_home).expanduser().resolve())
+    return str((Path.home() / ".cache" / "huggingface").resolve())
 
 
 def _default_paste_modifiers() -> tuple[str, ...]:
@@ -57,6 +68,24 @@ def _defaults() -> dict[str, Any]:
         "show_live_transcript": config.SHOW_LIVE_TRANSCRIPT,
         "bubble_bottom_margin": config.BUBBLE_BOTTOM_MARGIN,
         "whisper_model": config.WISPER_MODEL_TRANSCRIPTION,
+        "engines": {
+            "whisper_enabled": True,
+            "hima_enabled": True,
+            "english_engine": "whisper",
+        },
+        "pipeline": {
+            "cleaner_enabled": True,
+            "formatter_enabled": config.ENABLE_FORMATTER,
+        },
+        "models": {
+            "dir": default_models_dir(),
+        },
+        "ui": {
+            "theme": "system",
+        },
+        "setup": {
+            "completed": False,
+        },
     }
 
 
@@ -80,7 +109,9 @@ def _sanitize_modifiers(raw: Any) -> list[str]:
     return list(_default_paste_modifiers())
 
 
-def _sanitize(data: dict[str, Any]) -> dict[str, Any]:
+def _sanitize(
+    data: dict[str, Any], detect_existing_setup: bool = False
+) -> dict[str, Any]:
     out = _defaults()
     if isinstance(data.get("hotkey"), str) and data["hotkey"].strip():
         out["hotkey"] = data["hotkey"].strip()
@@ -122,6 +153,46 @@ def _sanitize(data: dict[str, Any]) -> dict[str, Any]:
         out["bubble_bottom_margin"] = margin
     if data.get("whisper_model") in config.WHISPER_ENGLISH_MODELS:
         out["whisper_model"] = data["whisper_model"]
+
+    engines = data.get("engines")
+    if isinstance(engines, dict):
+        if isinstance(engines.get("whisper_enabled"), bool):
+            out["engines"]["whisper_enabled"] = engines["whisper_enabled"]
+        if isinstance(engines.get("hima_enabled"), bool):
+            out["engines"]["hima_enabled"] = engines["hima_enabled"]
+        if engines.get("english_engine") in ENGLISH_ENGINE_OPTIONS:
+            out["engines"]["english_engine"] = engines["english_engine"]
+
+    pipeline = data.get("pipeline")
+    if isinstance(pipeline, dict):
+        if isinstance(pipeline.get("cleaner_enabled"), bool):
+            out["pipeline"]["cleaner_enabled"] = pipeline["cleaner_enabled"]
+        if isinstance(pipeline.get("formatter_enabled"), bool):
+            out["pipeline"]["formatter_enabled"] = pipeline["formatter_enabled"]
+            out["enable_formatter"] = pipeline["formatter_enabled"]
+    else:
+        out["pipeline"]["formatter_enabled"] = out["enable_formatter"]
+
+    models = data.get("models")
+    if isinstance(models, dict) and isinstance(models.get("dir"), str):
+        raw_dir = models["dir"].strip()
+        if raw_dir:
+            out["models"]["dir"] = raw_dir
+
+    ui = data.get("ui")
+    if isinstance(ui, dict) and ui.get("theme") in THEME_OPTIONS:
+        out["ui"]["theme"] = ui["theme"]
+
+    setup = data.get("setup")
+    if isinstance(setup, dict) and isinstance(setup.get("completed"), bool):
+        out["setup"]["completed"] = setup["completed"]
+    elif detect_existing_setup:
+        out["setup"]["completed"] = any_model_installed(
+            Path(out["models"]["dir"]).expanduser(),
+            out["whisper_model"],
+            out["clear_file"],
+        )
+
     return out
 
 
@@ -150,16 +221,16 @@ class Settings:
 
     def reload(self) -> None:
         if not self._path.exists():
-            self._data = _defaults()
+            self._data = _sanitize({}, detect_existing_setup=True)
             return
         try:
             raw = json.loads(self._path.read_text(encoding="utf-8"))
             if not isinstance(raw, dict):
                 raise TypeError("config root must be a JSON object")
-            self._data = _sanitize(raw)
+            self._data = _sanitize(raw, detect_existing_setup=True)
         except (OSError, ValueError, TypeError):
             self._backup_invalid()
-            self._data = _defaults()
+            self._data = _sanitize({}, detect_existing_setup=True)
 
     def _backup_invalid(self) -> None:
         if not self._path.exists():
@@ -190,10 +261,12 @@ class Settings:
                 pass
             raise
 
-    def update(self, **changes: Any) -> set[str]:
-        merged = {**self._data, **changes}
-        sanitized = _sanitize(merged)
-        changed = {k for k, v in sanitized.items() if self._data.get(k) != v}
+    def snapshot(self) -> dict[str, Any]:
+        return json.loads(json.dumps(self._data))
+
+    def apply_snapshot(self, raw: dict[str, Any]) -> set[str]:
+        sanitized = _sanitize(raw)
+        changed = self._diff_keys(self._data, sanitized)
         if not changed:
             return set()
         self._data = sanitized
@@ -202,15 +275,60 @@ class Settings:
             listener(changed)
         return changed
 
+    def _diff_keys(self, old: dict[str, Any], new: dict[str, Any]) -> set[str]:
+        changed: set[str] = set()
+        for k, v in new.items():
+            if isinstance(v, dict) and isinstance(old.get(k), dict):
+                for sk, sv in v.items():
+                    if old[k].get(sk) != sv:
+                        changed.add(f"{k}.{sk}")
+            elif old.get(k) != v:
+                changed.add(k)
+        return changed
+
+    def update(self, **changes: Any) -> set[str]:
+        merged = self.snapshot()
+        for key, value in changes.items():
+            if key == "whisper_enabled":
+                merged["engines"]["whisper_enabled"] = value
+            elif key == "hima_enabled":
+                merged["engines"]["hima_enabled"] = value
+            elif key == "english_engine":
+                merged["engines"]["english_engine"] = value
+            elif key == "cleaner_enabled":
+                merged["pipeline"]["cleaner_enabled"] = value
+            elif key in ("formatter_enabled", "enable_formatter"):
+                merged["pipeline"]["formatter_enabled"] = value
+                merged["enable_formatter"] = value
+            elif key == "models_dir":
+                merged["models"]["dir"] = value
+            elif key == "theme":
+                merged["ui"]["theme"] = value
+            elif key == "setup_completed":
+                merged["setup"]["completed"] = value
+            else:
+                merged[key] = value
+        return self.apply_snapshot(merged)
+
     def reset_to_defaults(self) -> set[str]:
         fresh = _defaults()
-        changed = {k for k, v in fresh.items() if self._data.get(k) != v}
+        fresh["setup"]["completed"] = self.setup_completed
+        changed = self._diff_keys(self._data, fresh)
         self._data = fresh
         self.save()
         if changed:
             for listener in list(self._listeners):
                 listener(changed)
         return changed
+
+    def validation(self) -> ConfigValidation:
+        return validate_config(
+            whisper_enabled=self.whisper_enabled,
+            hima_enabled=self.hima_enabled,
+            english_engine=self.english_engine,
+            cleaner_enabled=self.cleaner_enabled,
+            formatter_enabled=self.formatter_enabled,
+        )
 
     @property
     def hotkey(self) -> str:
@@ -258,7 +376,39 @@ class Settings:
 
     @property
     def enable_formatter(self) -> bool:
-        return bool(self._data["enable_formatter"])
+        return bool(self._data["pipeline"]["formatter_enabled"])
+
+    @property
+    def formatter_enabled(self) -> bool:
+        return bool(self._data["pipeline"]["formatter_enabled"])
+
+    @property
+    def cleaner_enabled(self) -> bool:
+        return bool(self._data["pipeline"]["cleaner_enabled"])
+
+    @property
+    def whisper_enabled(self) -> bool:
+        return bool(self._data["engines"]["whisper_enabled"])
+
+    @property
+    def hima_enabled(self) -> bool:
+        return bool(self._data["engines"]["hima_enabled"])
+
+    @property
+    def english_engine(self) -> str:
+        return str(self._data["engines"]["english_engine"])
+
+    @property
+    def models_dir(self) -> Path:
+        return Path(str(self._data["models"]["dir"])).expanduser()
+
+    @property
+    def theme(self) -> str:
+        return str(self._data["ui"]["theme"])
+
+    @property
+    def setup_completed(self) -> bool:
+        return bool(self._data["setup"]["completed"])
 
     @property
     def s1_default_styling(self) -> str:
