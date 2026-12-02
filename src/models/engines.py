@@ -39,14 +39,17 @@ class HimaEngine:
         self._style = style
 
     def unload(self) -> None:
-        self._model = None
+        if self._model is not None:
+            self._model.enc = None
+            self._model.dec = None
+            self._model = None
 
     def transcribe(self, path: str, language: str) -> str:
-        import torch
+        from faster_whisper import decode_audio
 
-        with torch.inference_mode():
-            result = self._model.transcribe(path, language=language, style=self._style)
-        return str(result).strip()
+        audio = decode_audio(path, sampling_rate=16_000, split_stereo=False)
+        assert isinstance(audio, np.ndarray)
+        return self.transcribe_array(audio.astype(np.float32), language)
 
     def transcribe_array(
         self,
@@ -57,15 +60,22 @@ class HimaEngine:
         del temperature
         if audio_16k.size == 0:
             return ""
-        if audio_16k.size < 16_000:
-            audio_16k = np.pad(audio_16k, (0, 16_000 - audio_16k.size))
-        import torch
+        from audio.vad import split_chunks_16k
 
-        with torch.inference_mode():
-            result = self._model.transcribe(
-                audio_16k.astype(np.float32, copy=False),
-                language=language,
-                style=self._style,
-                sampling_rate=16_000,
+        samples = audio_16k.astype(np.float32, copy=False)
+        chunks = (
+            split_chunks_16k(samples, max_seconds=30.0)
+            if samples.size > 30 * 16_000
+            else [samples]
+        )
+        parts: list[str] = []
+        for chunk in chunks:
+            if chunk.size < 16_000:
+                chunk = np.pad(chunk, (0, 16_000 - chunk.size))
+            out = self._model.transcribe(
+                chunk, language=language, style=self._style, sampling_rate=16_000
             )
-        return str(result).strip()
+            text = str(out).strip()
+            if text:
+                parts.append(text)
+        return " ".join(parts).strip()

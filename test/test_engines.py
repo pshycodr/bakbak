@@ -132,6 +132,11 @@ class HimaEngineTests(unittest.TestCase):
         self.assertEqual(engine.transcribe_array(long, "hi"), "ok")
         self.assertEqual(model.calls[1], (32_000, "hi", "mixed", 16_000))
 
+        over_30s = np.ones(35 * 16_000, dtype=np.float32)
+        self.assertEqual(engine.transcribe_array(over_30s, "bn"), "ok ok")
+        self.assertGreaterEqual(len(model.calls), 4)
+        self.assertTrue(all(c[0] <= 30 * 16_000 for c in model.calls[2:]))
+
 
 class WhisperTemperatureTests(unittest.TestCase):
     def test_whisper_engine_passes_temperature_only_when_specified(self) -> None:
