@@ -1,5 +1,6 @@
 """Hima-ASR with ONNX Runtime (CPU only, no torch).
 
+Source: Prahaladha/hima-asr-ONNX (revision 18fa854f8ecaf2f48fe7416035643f86da3834d8)
 from hima_onnx import HimaONNX
 m = HimaONNX("Prahaladha/hima-asr-ONNX", precision="q4")   # or a local folder; precision: "q4", "int8", "fp32"
 print(m.transcribe("clip.wav", language="hi"))             # transcript
