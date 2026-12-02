@@ -10,7 +10,7 @@ from models.auto_style import Style, decide
 
 REPO = "superwhisper/s1-mini-GGUF"
 FILE = "s1-mini-q4_k_m.gguf"
-CTX = 4096
+CTX = 2048
 THREADS = 4
 MAX_NEW_TOKENS = 1024
 CHUNK_WORDS = 200
