@@ -4,7 +4,8 @@ WISPER_MODEL_TRANSCRIPTION = "small.en"
 WISPER_MODEL_DETECTION = "base"
 WHISPER_ENGLISH_MODELS = ("base.en", "small.en", "medium.en")
 
-INDIC_LANGUAGE_MODEL = "Prahaladha/hima-asr"
+INDIC_ONNX_REPO = "Prahaladha/hima-asr-ONNX"
+INDIC_ONNX_REV = "18fa854f8ecaf2f48fe7416035643f86da3834d8"
 
 FORMATTER_MODEL = "s1-mini"
 ENABLE_FORMATTER = True

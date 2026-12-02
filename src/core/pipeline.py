@@ -4,7 +4,8 @@ from dataclasses import dataclass
 
 from constants.config import (
     FORMATTER_MODEL,
-    INDIC_LANGUAGE_MODEL,
+    INDIC_ONNX_REPO,
+    INDIC_ONNX_REV,
     WISPER_MODEL_DETECTION,
 )
 from constants.settings import settings
@@ -85,32 +86,54 @@ def build_pipeline() -> Pipeline:
         except (OSError, RuntimeError):
             return WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=4)
 
-    def _load_hima_from(model_dir: str):
-        import torch
-        from transformers import AutoModel
-
-        # Process-global setting; Hima ASR is the only PyTorch model in this process.
-        torch.set_num_threads(4)
-        model = AutoModel.from_pretrained(
-            model_dir,
-            trust_remote_code=True,
-            dtype=torch.float32,
-            local_files_only=True,
-            low_cpu_mem_usage=True,
-        ).eval()
-        if hasattr(model, "_get_helpers"):
-            model._get_helpers()
-        return HimaEngine(model)
-
     def hima():
-        from huggingface_hub import snapshot_download
+        import shutil
+        from pathlib import Path
 
-        try:
-            model_dir = snapshot_download(INDIC_LANGUAGE_MODEL, local_files_only=True)
-            return _load_hima_from(model_dir)
-        except OSError:
-            model_dir = snapshot_download(INDIC_LANGUAGE_MODEL)
-            return _load_hima_from(model_dir)
+        from huggingface_hub import constants, snapshot_download
+
+        from models.hima_onnx import HimaONNX
+
+        local_dir = (
+            Path(os.environ.get("HF_HOME", constants.HF_HOME))
+            / "local"
+            / INDIC_ONNX_REPO.replace("/", "--")
+        )
+        if not (local_dir / "onnx" / "encoder_model_int8.onnx").exists():
+            allow = [
+                "*.npy",
+                "*.json",
+                "onnx/*_int8.onnx*",
+            ]
+            try:
+                snap = Path(
+                    snapshot_download(
+                        INDIC_ONNX_REPO,
+                        revision=INDIC_ONNX_REV,
+                        allow_patterns=allow,
+                        local_files_only=True,
+                    )
+                )
+            except OSError:
+                snap = Path(
+                    snapshot_download(
+                        INDIC_ONNX_REPO,
+                        revision=INDIC_ONNX_REV,
+                        allow_patterns=allow,
+                    )
+                )
+            local_dir.mkdir(parents=True, exist_ok=True)
+            (local_dir / "onnx").mkdir(exist_ok=True)
+            for p in snap.iterdir():
+                if p.is_file() and p.suffix in (".npy", ".json"):
+                    shutil.copy2(p.resolve(), local_dir / p.name)
+            for p in (snap / "onnx").glob("*_int8.onnx*"):
+                shutil.copy2(p.resolve(), local_dir / "onnx" / p.name)
+
+        return HimaEngine(
+            HimaONNX(str(local_dir), precision="int8", threads=4),
+            style="mixed",
+        )
 
     return Pipeline(
         OnDemand("clear", ClearEnhancer),
