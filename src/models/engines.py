@@ -44,7 +44,7 @@ class HimaEngine:
             self._model.dec = None
             self._model = None
 
-    def transcribe(self, path: str, language: str) -> str:
+    def transcribe(self, path: str, language: str | None) -> str:
         from faster_whisper import decode_audio
 
         audio = decode_audio(path, sampling_rate=16_000, split_stereo=False)
@@ -54,7 +54,7 @@ class HimaEngine:
     def transcribe_array(
         self,
         audio_16k: np.ndarray,
-        language: str,
+        language: str | None,
         temperature: float | tuple[float, ...] | None = None,
     ) -> str:
         del temperature
@@ -68,12 +68,13 @@ class HimaEngine:
             if samples.size > 30 * 16_000
             else [samples]
         )
+        hima_lang = None if language in (None, "", "auto") else language
         parts: list[str] = []
         for chunk in chunks:
             if chunk.size < 16_000:
                 chunk = np.pad(chunk, (0, 16_000 - chunk.size))
             out = self._model.transcribe(
-                chunk, language=language, style=self._style, sampling_rate=16_000
+                chunk, language=hima_lang, style=self._style, sampling_rate=16_000
             )
             text = str(out).strip()
             if text:

@@ -13,10 +13,12 @@ from audio.vad import find_pause_split, split_chunks_16k
 from constants.config import (
     LIVE_CHUNK_SECONDS,
     MAX_CHUNK_SECONDS,
+    MIN_SPEECH_SECONDS,
     VAD_MIN_SILENCE_MS,
 )
 from constants.settings import settings
 from core.pipeline import Pipeline
+from models.catalog import ModelNotInstalledError
 from models.lazy import release_memory
 from system import output
 
@@ -63,6 +65,11 @@ class LiveSession(QThread):
         self._stop_event.set()
 
     def run(self) -> None:
+        val = settings.validation()
+        if not val.valid:
+            self.failed.emit(val.errors[0])
+            return
+
         language: str | None = None
         cleaner = None
         engine_handle = None
@@ -75,25 +82,48 @@ class LiveSession(QThread):
         committed_parts: list[str] = []
         last_live_at = 0.0
 
+        def _pick_single_engine_lang(released: bool) -> str | None:
+            if gate.voiced == 0:
+                return None
+            if not released and gate.seconds < MIN_SPEECH_SECONDS:
+                return None
+            if val.effective_english_engine == "whisper":
+                return "en"
+            enabled = settings.enabled_languages_list
+            return enabled[0] if len(enabled) == 1 else "auto"
+
+        def _engine_for(lang: str):
+            if lang == "en" and val.effective_english_engine == "hima":
+                return self._pipeline.transcriber.engine_for("hi")
+            return self._pipeline.transcriber.engine_for(lang)
+
         try:
             while not self._stop_event.is_set() and language is None:
                 raw_chunk, next_vad = self._recorder.read_since(vad_cursor)
                 if raw_chunk.size > 0:
                     vad_cursor = next_vad
                     gate.push(_to_16k(raw_chunk, sample_rate))
-                    lang, confident = choose_language(
-                        gate,
-                        self._detect_probs,
-                        settings.enabled_languages,
-                        self._fallback,
-                        released=False,
-                    )
+                    if val.detector_required:
+                        lang, confident = choose_language(
+                            gate,
+                            self._detect_probs,
+                            settings.enabled_languages,
+                            self._fallback,
+                            released=False,
+                        )
+                    else:
+                        lang = _pick_single_engine_lang(released=False)
+                        confident = False
                     if lang is not None:
                         language = lang
                         if confident:
                             self.language_locked.emit(language)
-                        cleaner = self._pipeline.cleaner.acquire()
-                        engine_handle = self._pipeline.transcriber.engine_for(language)
+                        cleaner = (
+                            self._pipeline.cleaner.acquire()
+                            if val.cleaner_required
+                            else None
+                        )
+                        engine_handle = _engine_for(language)
                         engine = engine_handle.acquire()
                         break
                 time.sleep(0.05)
@@ -106,7 +136,6 @@ class LiveSession(QThread):
                 new_raw, next_cursor = self._recorder.read_since(cursor)
                 if new_raw.size > 0:
                     cursor = next_cursor
-                    assert cleaner is not None
                     new_16k = self._clean_audio(cleaner, new_raw, sample_rate)
                     if new_16k.size > 0:
                         open_16k = (
@@ -154,13 +183,17 @@ class LiveSession(QThread):
                 if self._cancelled:
                     return
 
-                lang, confident = choose_language(
-                    gate,
-                    self._detect_probs,
-                    settings.enabled_languages,
-                    self._fallback,
-                    released=True,
-                )
+                if val.detector_required:
+                    lang, confident = choose_language(
+                        gate,
+                        self._detect_probs,
+                        settings.enabled_languages,
+                        self._fallback,
+                        released=True,
+                    )
+                else:
+                    lang = _pick_single_engine_lang(released=True)
+                    confident = False
                 if lang is None:
                     self.too_short.emit()
                     return
@@ -168,9 +201,12 @@ class LiveSession(QThread):
                 language = lang
                 if confident:
                     self.language_locked.emit(language)
-                self.stage.emit("cleaning")
-                cleaner = self._pipeline.cleaner.acquire()
-                engine_handle = self._pipeline.transcriber.engine_for(language)
+                if val.cleaner_required:
+                    self.stage.emit("cleaning")
+                    cleaner = self._pipeline.cleaner.acquire()
+                else:
+                    cleaner = None
+                engine_handle = _engine_for(language)
                 engine = engine_handle.acquire()
                 remaining_raw = full_raw
             else:
@@ -179,9 +215,10 @@ class LiveSession(QThread):
                 if self._cancelled:
                     return
 
-            assert cleaner is not None and engine is not None
+            assert engine is not None
             if remaining_raw.size > 0:
-                self.stage.emit("cleaning")
+                if cleaner is not None:
+                    self.stage.emit("cleaning")
                 rem_16k = self._clean_audio(cleaner, remaining_raw, sample_rate)
                 if rem_16k.size > 0:
                     open_16k = (
@@ -208,7 +245,7 @@ class LiveSession(QThread):
                 engine_handle = None
 
             full_transcript = " ".join(committed_parts).strip()
-            if language == "en" and full_transcript and settings.enable_formatter:
+            if language == "en" and full_transcript and val.formatter_required:
                 self.stage.emit("formatting")
                 final_text = self._pipeline.formatter.format(full_transcript)
             else:
@@ -239,8 +276,12 @@ class LiveSession(QThread):
 
     @staticmethod
     def _clean_audio(cleaner, audio: np.ndarray, sample_rate: int) -> np.ndarray:
+        if cleaner is None:
+            return _to_16k(audio, sample_rate)
         try:
             return cleaner.clean_array(audio, sample_rate)
+        except ModelNotInstalledError:
+            raise
         except (OSError, RuntimeError, ValueError) as error:
             print(f"Clear failed, using original audio: {error}")
             return _to_16k(audio, sample_rate)

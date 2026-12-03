@@ -68,6 +68,11 @@ class LiveApp(QObject):
         self._settings_window.raise_()
         self._settings_window.activateWindow()
 
+    def open_models(self) -> None:
+        self.open_settings()
+        if self._settings_window is not None:
+            self._settings_window.open_models_page()
+
     def _reload_hotkey_listener(self) -> None:
         self._listener.stop()
         self._listener = self._make_listener()
@@ -81,6 +86,10 @@ class LiveApp(QObject):
             self._pipeline.mark_cleaner_stale()
         if "whisper_model" in changed:
             self._pipeline.mark_whisper_stale()
+        if "models.dir" in changed:
+            self._pipeline.mark_all_stale()
+        if "ui.theme" in changed and self._settings_window is not None:
+            self._settings_window.apply_theme(settings.theme)
         if "start_at_login" in changed:
             autostart.sync_autostart(settings.start_at_login)
         if "bubble_bottom_margin" in changed and self._bubble.isVisible():
@@ -141,7 +150,10 @@ class LiveApp(QObject):
 
     def _on_failed(self, message: str) -> None:
         print(f"Pipeline error: {message}", file=sys.stderr)
-        self._bubble.show_error("Failed")
+        if "Model not installed" in message:
+            self._bubble.show_error("Model not installed. Open settings.")
+        else:
+            self._bubble.show_error("Failed")
 
     def _on_listener_failed(self, message: str) -> None:
         print(f"Hotkey listener error: {message}", file=sys.stderr)
@@ -159,6 +171,7 @@ def _build_tray(app: QApplication, live: LiveApp) -> QSystemTrayIcon | None:
     tray = QSystemTrayIcon(app_icon(), app)
     menu = QMenu()
     menu.addAction("Settings").triggered.connect(live.open_settings)
+    menu.addAction("Models...").triggered.connect(live.open_models)
     menu.addSeparator()
     menu.addAction("Quit").triggered.connect(app.quit)
     tray.setContextMenu(menu)
@@ -198,7 +211,7 @@ def run_live(open_settings: bool = False) -> int:
     keepalive.timeout.connect(lambda: None)
 
     live.start()
-    if open_settings:
+    if open_settings or not settings.setup_completed:
         live.open_settings()
     print(f"Ready. Hold {settings.hotkey} to speak.", flush=True)
     return app.exec()

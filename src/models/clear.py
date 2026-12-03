@@ -13,6 +13,11 @@ from scipy.signal import resample_poly
 
 from constants.config import CLEAR_REPO
 from constants.settings import settings
+from models.catalog import (
+    ModelNotInstalledError,
+    get_model_specs,
+    resolve_model_file,
+)
 
 MODEL_RATE = 48_000
 OUT_RATE = 16_000
@@ -28,10 +33,14 @@ STEP = WIN - 2 * MARGIN
 
 
 def model_path() -> str:
+    spec = get_model_specs(clear_file=settings.clear_file)["clear"]
+    resolved = resolve_model_file(settings.models_dir, spec, settings.clear_file)
+    if resolved is not None:
+        return str(resolved)
     try:
         return hf_hub_download(CLEAR_REPO, settings.clear_file, local_files_only=True)
-    except OSError:
-        return hf_hub_download(CLEAR_REPO, settings.clear_file)
+    except OSError as exc:
+        raise ModelNotInstalledError("Model not installed. Open settings.") from exc
 
 
 def _as_real(x: np.ndarray) -> np.ndarray:

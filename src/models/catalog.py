@@ -17,6 +17,10 @@ _WHISPER_SIZES = {
 }
 
 
+class ModelNotInstalledError(RuntimeError):
+    """Raised when a required model is missing from the configured model folder."""
+
+
 @dataclass(frozen=True)
 class ModelFile:
     rel_path: str

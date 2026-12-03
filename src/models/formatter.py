@@ -6,7 +6,13 @@ from huggingface_hub import hf_hub_download
 from llama_cpp import Llama
 from llama_cpp.llama_types import CreateCompletionResponse
 
+from constants.settings import settings
 from models.auto_style import Style, decide
+from models.catalog import (
+    ModelNotInstalledError,
+    get_model_specs,
+    resolve_model_file,
+)
 
 REPO = "superwhisper/s1-mini-GGUF"
 FILE = "s1-mini-q4_k_m.gguf"
@@ -31,10 +37,14 @@ PROMPT_TEMPLATE = (
 
 
 def model_path() -> str:
+    spec = get_model_specs()["s1-mini"]
+    resolved = resolve_model_file(settings.models_dir, spec, FILE)
+    if resolved is not None:
+        return str(resolved)
     try:
         return hf_hub_download(REPO, FILE, local_files_only=True)
-    except OSError:  # not cached yet
-        return hf_hub_download(REPO, FILE)
+    except OSError as exc:
+        raise ModelNotInstalledError("Model not installed. Open settings.") from exc
 
 
 def chunk_text(text: str, limit: int) -> list[str]:
