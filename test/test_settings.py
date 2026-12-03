@@ -96,6 +96,31 @@ class SettingsTests(unittest.TestCase):
         od.acquire()
         self.assertEqual(loads, 2)
 
+    def test_old_config_gets_new_defaults_and_migrates_formatter(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "hotkey": "ctrl+alt+x",
+                        "enable_formatter": False,
+                        "whisper_model": "base.en",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            s = Settings(cfg)
+            self.assertEqual(s.hotkey, "ctrl+alt+x")
+            self.assertEqual(s.whisper_model, "base.en")
+            self.assertTrue(s.whisper_enabled)
+            self.assertTrue(s.hima_enabled)
+            self.assertEqual(s.english_engine, "whisper")
+            self.assertTrue(s.cleaner_enabled)
+            self.assertFalse(s.formatter_enabled)
+            self.assertEqual(s.theme, "system")
+
 
 if __name__ == "__main__":
     unittest.main()
