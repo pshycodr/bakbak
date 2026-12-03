@@ -28,7 +28,7 @@ from models.download_manager import (
     STATE_QUEUED,
     STATE_VERIFYING,
 )
-from ui.theme import get_theme
+from ui.theme import get_theme, link_html
 from ui.widgets import SegmentedControl, ToggleSwitch
 
 _STATE_LABELS = {
@@ -108,7 +108,7 @@ class EngineCard(QFrame):
         actions = QHBoxLayout()
         actions.setSpacing(8)
         self.licence_label = QLabel(
-            f'<a href="{spec.licence_url}">{spec.licence_name}</a>'
+            link_html(spec.licence_url, spec.licence_name, get_theme()["accent"])
         )
         self.licence_label.setObjectName("MutedNote")
         self.licence_label.setOpenExternalLinks(True)
@@ -154,6 +154,9 @@ class EngineCard(QFrame):
 
     def set_theme(self, theme: dict[str, str]) -> None:
         self.toggle.set_theme(theme)
+        self.licence_label.setText(
+            link_html(self._spec.licence_url, self._spec.licence_name, theme["accent"])
+        )
 
     def set_state(self, state: str, message: str = "") -> None:
         self._state = state

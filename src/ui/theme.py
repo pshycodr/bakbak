@@ -145,6 +145,10 @@ def get_theme(mode: str = "system") -> dict[str, str]:
     return DARK if is_dark_theme(mode) else LIGHT
 
 
+def link_html(url: str, label: str, color: str) -> str:
+    return f'<a href="{url}" style="color: {color}; text-decoration: underline;">{label}</a>'
+
+
 def svg_icon(name: str, color: str, size: int = 20) -> QIcon:
     svg = _ICONS.get(name, "")
     if not svg:
@@ -161,7 +165,7 @@ def svg_icon(name: str, color: str, size: int = 20) -> QIcon:
 
 def build_stylesheet(theme: dict[str, str]) -> str:
     return f"""
-QMainWindow, QWidget#SettingsRoot, QWidget#PageScrollContent, QWidget#WizardRoot {{
+QMainWindow, QWidget#SettingsRoot, QWidget#PageScrollContent, QWidget#PageScrollViewport, QWidget#WizardRoot {{
     background-color: {theme["bg"]};
     color: {theme["text"]};
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;

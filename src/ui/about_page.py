@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from models.catalog import get_model_specs
-from ui.theme import logo_pixmap
+from ui.theme import get_theme, link_html, logo_pixmap
 from ui.widgets import SettingCard
 
 
@@ -46,15 +46,19 @@ class AboutPage(QWidget):
         )
         desc_lbl.setObjectName("PageSubtitle")
         desc_lbl.setWordWrap(True)
-        link_lbl = QLabel(
-            '<a href="https://github.com/pshycodr/bakbak">Project repository</a>'
+        self._repo_link = QLabel(
+            link_html(
+                "https://github.com/pshycodr/bakbak",
+                "Project repository",
+                get_theme()["accent"],
+            )
         )
-        link_lbl.setObjectName("SettingHelper")
-        link_lbl.setOpenExternalLinks(True)
+        self._repo_link.setObjectName("SettingHelper")
+        self._repo_link.setOpenExternalLinks(True)
 
         info.addWidget(name_lbl)
         info.addWidget(desc_lbl)
-        info.addWidget(link_lbl)
+        info.addWidget(self._repo_link)
         hero_row.addWidget(logo_lbl)
         hero_row.addLayout(info, 1)
         root.addWidget(hero)
@@ -64,20 +68,33 @@ class AboutPage(QWidget):
         root.addWidget(lic_header)
 
         lic_card = SettingCard()
+        self._licence_labels: list[tuple[QLabel, str, str]] = []
+        accent = get_theme()["accent"]
         for spec in get_model_specs().values():
             row = QWidget()
             col = QVBoxLayout(row)
             col.setContentsMargins(0, 0, 0, 0)
             col.setSpacing(2)
-            t = QLabel(f"{spec.title} — {spec.repo}")
+            t = QLabel(f"{spec.title} - {spec.repo}")
             t.setObjectName("SettingTitle")
             l_lbl = QLabel(
-                f'{spec.licence_name} — <a href="{spec.licence_url}">View licence</a>'
+                f"{spec.licence_name} - {link_html(spec.licence_url, 'View licence', accent)}"
             )
             l_lbl.setObjectName("SettingHelper")
             l_lbl.setOpenExternalLinks(True)
+            self._licence_labels.append((l_lbl, spec.licence_name, spec.licence_url))
             col.addWidget(t)
             col.addWidget(l_lbl)
             lic_card.add_row(row)
         root.addWidget(lic_card)
         root.addStretch(1)
+
+    def set_theme(self, theme: dict[str, str]) -> None:
+        accent = theme["accent"]
+        self._repo_link.setText(
+            link_html(
+                "https://github.com/pshycodr/bakbak", "Project repository", accent
+            )
+        )
+        for lbl, name, url in self._licence_labels:
+            lbl.setText(f"{name} - {link_html(url, 'View licence', accent)}")

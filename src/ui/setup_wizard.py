@@ -64,8 +64,12 @@ class SetupWizard(QWidget):
 
     @staticmethod
     def _wrap_scroll(widget: QWidget) -> QScrollArea:
+        widget.setObjectName("PageScrollContent")
+        widget.setAutoFillBackground(True)
         scroll = QScrollArea()
         scroll.setObjectName("PageScroll")
+        scroll.viewport().setObjectName("PageScrollViewport")
+        scroll.viewport().setAutoFillBackground(True)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(widget)

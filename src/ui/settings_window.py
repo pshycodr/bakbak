@@ -3,7 +3,14 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent, QCursor, QGuiApplication, QShowEvent
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QCursor,
+    QGuiApplication,
+    QPalette,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -202,8 +209,12 @@ class SettingsWindow(QMainWindow):
 
     @staticmethod
     def _wrap_scroll(page: QWidget) -> QScrollArea:
+        page.setObjectName("PageScrollContent")
+        page.setAutoFillBackground(True)
         scroll = QScrollArea()
         scroll.setObjectName("PageScroll")
+        scroll.viewport().setObjectName("PageScrollViewport")
+        scroll.viewport().setAutoFillBackground(True)
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(page)
@@ -246,6 +257,14 @@ class SettingsWindow(QMainWindow):
     def apply_theme(self, mode: str | None = None) -> None:
         self._theme_mode = mode or settings.theme
         theme = get_theme(self._theme_mode)
+        pal = self.palette()
+        pal.setColor(QPalette.ColorRole.Window, QColor(theme["bg"]))
+        pal.setColor(QPalette.ColorRole.WindowText, QColor(theme["text"]))
+        pal.setColor(QPalette.ColorRole.Link, QColor(theme["accent"]))
+        self.setPalette(pal)
+        app = QGuiApplication.instance()
+        if isinstance(app, QGuiApplication):
+            app.setPalette(pal)
         self.setStyleSheet(build_stylesheet(theme))
         for icon_name, btn in self._nav_buttons:
             active = bool(btn.property("active"))
@@ -255,6 +274,7 @@ class SettingsWindow(QMainWindow):
         self.models_page.set_theme(theme)
         self.pipeline_page.set_theme(theme)
         self.general_page.set_theme(theme)
+        self.about_page.set_theme(theme)
         self._wizard.set_theme(theme)
 
     def _select_page(self, index: int) -> None:
