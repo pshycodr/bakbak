@@ -36,6 +36,7 @@ from models.catalog import (
 from models.download_manager import DownloadManager
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
+from ui.languages_page import LanguagesPage
 from ui.models_page import ModelsPage
 from ui.pipeline_page import PipelinePage
 from ui.setup_wizard import SetupWizard
@@ -88,14 +89,16 @@ class SettingsWindow(QMainWindow):
         right_col.setSpacing(0)
 
         self._pages = AnimatedStackedWidget()
+        self.general_page = GeneralPage()
+        self.languages_page = LanguagesPage()
         self.models_page = ModelsPage(self._downloader)
         self.pipeline_page = PipelinePage()
-        self.general_page = GeneralPage()
         self.about_page = AboutPage()
 
+        self._pages.addWidget(self._wrap_scroll(self.general_page))
+        self._pages.addWidget(self._wrap_scroll(self.languages_page))
         self._pages.addWidget(self._wrap_scroll(self.models_page))
         self._pages.addWidget(self._wrap_scroll(self.pipeline_page))
-        self._pages.addWidget(self._wrap_scroll(self.general_page))
         self._pages.addWidget(self._wrap_scroll(self.about_page))
         right_col.addWidget(self._pages, 1)
 
@@ -111,13 +114,16 @@ class SettingsWindow(QMainWindow):
         self.sync_from_settings()
 
     def _connect_signals(self) -> None:
+        self.general_page.draft_changed.connect(lambda: self._on_page_edited("general"))
+        self.general_page.theme_changed.connect(self.apply_theme)
+        self.general_page.reset_requested.connect(self._reset_defaults)
+        self.languages_page.draft_changed.connect(
+            lambda: self._on_page_edited("languages")
+        )
         self.models_page.draft_changed.connect(lambda: self._on_page_edited("models"))
         self.pipeline_page.draft_changed.connect(
             lambda: self._on_page_edited("pipeline")
         )
-        self.general_page.draft_changed.connect(lambda: self._on_page_edited("general"))
-        self.general_page.theme_changed.connect(self.apply_theme)
-        self.general_page.reset_requested.connect(self._reset_defaults)
 
         self.models_page.folder_change_requested.connect(self._on_folder_requested)
         self.models_page.remove_model_requested.connect(self._on_remove_model)
@@ -158,9 +164,10 @@ class SettingsWindow(QMainWindow):
 
         for idx, (icon_name, label) in enumerate(
             [
+                ("general", "General"),
+                ("languages", "Languages"),
                 ("models", "Models"),
                 ("pipeline", "Pipeline"),
-                ("general", "General"),
                 ("about", "About"),
             ]
         ):
@@ -226,7 +233,7 @@ class SettingsWindow(QMainWindow):
     def open_models_page(self) -> None:
         if settings.setup_completed:
             self._outer_stack.setCurrentIndex(0)
-            self._select_page(0)
+            self._select_page(2)
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
@@ -317,21 +324,24 @@ class SettingsWindow(QMainWindow):
 
     def _on_page_edited(self, source: str) -> None:
         self._saved_note_active = False
-        if source == "models":
+        if source == "general":
+            self.general_page.write_to_draft(self._draft)
+        elif source == "languages":
+            self.languages_page.write_to_draft(self._draft)
+        elif source == "models":
             self.models_page.write_to_draft(self._draft)
         elif source == "pipeline":
             self.pipeline_page.write_to_draft(self._draft)
-        elif source == "general":
-            self.general_page.write_to_draft(self._draft)
         self._refresh_all_pages()
 
     def _refresh_all_pages(self) -> None:
         val = self._validate_draft()
+        self.general_page.sync_from_draft(self._draft)
+        self.languages_page.sync_from_draft(self._draft, val)
         folder_ok, folder_err, needed_bytes = self.models_page.sync_from_draft(
             self._draft, val
         )
         self.pipeline_page.sync_from_draft(self._draft, val)
-        self.general_page.sync_from_draft(self._draft)
 
         dirty = json.dumps(self._draft, sort_keys=True) != json.dumps(
             settings.snapshot(), sort_keys=True
