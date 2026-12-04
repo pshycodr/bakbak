@@ -51,20 +51,25 @@ def _group_status() -> str:
 
 
 class HotkeyListener(QThread):
-    """Monitors Linux input devices for a push-to-talk key chord."""
+    """Monitors Linux input devices for push-to-talk and settings key chords."""
 
     pressed = Signal()
     released = Signal()
+    settings_triggered = Signal()
     failed = Signal(str)
 
-    def __init__(self, spec: str | None = None) -> None:
+    def __init__(
+        self, spec: str | None = None, settings_spec: str | None = None
+    ) -> None:
         super().__init__()
         self._groups = parse_chord(spec or settings.hotkey)
+        self._settings_groups = parse_chord(settings_spec or settings.settings_hotkey)
         self._stop_event = threading.Event()
         self._selector = selectors.DefaultSelector()
         self._devices: dict[str, evdev.InputDevice] = {}
         self._held: set[int] = set()
         self._active = False
+        self._settings_active = False
         self._report: list[str] = []
 
     @staticmethod
@@ -146,6 +151,13 @@ class HotkeyListener(QThread):
         elif not active and self._active:
             self._active = False
             self.released.emit()
+
+        settings_active = all(group & self._held for group in self._settings_groups)
+        if settings_active and not self._settings_active:
+            self._settings_active = True
+            self.settings_triggered.emit()
+        elif not settings_active and self._settings_active:
+            self._settings_active = False
 
     def _on_key_event(self, event: evdev.InputEvent) -> None:
         if event.type != ecodes.EV_KEY or event.value == 2:

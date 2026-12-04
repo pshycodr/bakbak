@@ -44,6 +44,7 @@ class LiveApp(QObject):
         listener = HotkeyListener()
         listener.pressed.connect(self._on_press)
         listener.released.connect(self._on_release)
+        listener.settings_triggered.connect(self.open_settings)
         listener.failed.connect(self._on_listener_failed)
         return listener
 
@@ -94,7 +95,7 @@ class LiveApp(QObject):
             autostart.sync_autostart(settings.start_at_login)
         if "bubble_bottom_margin" in changed and self._bubble.isVisible():
             self._bubble.reposition()
-        if "hotkey" in changed:
+        if "hotkey" in changed or "settings_hotkey" in changed:
             if self._session is not None and self._session.isRunning():
                 self._pending_hotkey_reload = True
             else:
