@@ -113,6 +113,18 @@ class GeneralPage(QWidget):
         )
         input_card.add_row(self.hotkey_row)
 
+        self.settings_hotkey_recorder = ShortcutRecorder("ctrl+alt+s")
+        self.settings_hotkey_recorder.shortcut_changed.connect(self._on_changed)
+        self.settings_hotkey_recorder.validation_failed.connect(
+            self._show_settings_hotkey_error
+        )
+        self.settings_hotkey_row = SettingRow(
+            "Settings shortcut",
+            "Press this shortcut anywhere to open BakBak Settings.",
+            self.settings_hotkey_recorder,
+        )
+        input_card.add_row(self.settings_hotkey_row)
+
         self.auto_paste_toggle = self._make_toggle()
         self.auto_paste_toggle.toggled.connect(self._on_changed)
         input_card.add_row(
@@ -314,6 +326,9 @@ class GeneralPage(QWidget):
     def _show_hotkey_error(self, message: str) -> None:
         self.hotkey_row.set_status_note(message)
 
+    def _show_settings_hotkey_error(self, message: str) -> None:
+        self.settings_hotkey_row.set_status_note(message)
+
     def _confirm_reset(self) -> None:
         reply = QMessageBox.question(
             self,
@@ -338,6 +353,18 @@ class GeneralPage(QWidget):
             else:
                 self.hotkey_recorder.setToolTip("")
             self.hotkey_row.set_status_note("")
+
+            self.settings_hotkey_recorder.set_shortcut(draft["settings_hotkey"])
+            self.settings_hotkey_row.set_env_locked(
+                settings.env_override("settings_hotkey")
+            )
+            if settings.env_override("settings_hotkey"):
+                self.settings_hotkey_recorder.setToolTip(
+                    f"Overridden by {settings.env_override('settings_hotkey')}."
+                )
+            else:
+                self.settings_hotkey_recorder.setToolTip("")
+            self.settings_hotkey_row.set_status_note("")
 
             self.auto_paste_toggle.setChecked(bool(draft["auto_paste"]))
             p_idx = self.paste_combo.findData(list(draft["paste_modifiers"]))
@@ -370,6 +397,8 @@ class GeneralPage(QWidget):
         draft["ui"]["theme"] = self.theme_control.value()
         if not settings.env_override("hotkey"):
             draft["hotkey"] = self.hotkey_recorder._shortcut
+        if not settings.env_override("settings_hotkey"):
+            draft["settings_hotkey"] = self.settings_hotkey_recorder._shortcut
         draft["auto_paste"] = self.auto_paste_toggle.isChecked()
         draft["paste_modifiers"] = self.paste_combo.currentData() or ["ctrl"]
         draft["start_at_login"] = self.start_login_toggle.isChecked()
