@@ -65,3 +65,4 @@ PASTE_MODIFIERS = ("ctrl",)
 START_AT_LOGIN = False
 
 HOTKEY = os.environ.get("BAKBAK_HOTKEY", "ctrl+alt+space")
+SETTINGS_HOTKEY = os.environ.get("BAKBAK_SETTINGS_HOTKEY", "ctrl+alt+s")

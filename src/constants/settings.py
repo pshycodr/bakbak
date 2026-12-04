@@ -22,6 +22,7 @@ ENGLISH_ENGINE_OPTIONS = ("whisper", "hima")
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
+    "settings_hotkey": "BAKBAK_SETTINGS_HOTKEY",
     "enabled_languages": "BAKBAK_LANGUAGES",
 }
 
@@ -53,6 +54,7 @@ def _default_paste_modifiers() -> tuple[str, ...]:
 def _defaults() -> dict[str, Any]:
     return {
         "hotkey": "ctrl+alt+space",
+        "settings_hotkey": "ctrl+alt+s",
         "auto_paste": config.AUTO_PASTE,
         "paste_modifiers": list(_default_paste_modifiers()),
         "start_at_login": config.START_AT_LOGIN,
@@ -115,6 +117,8 @@ def _sanitize(
     out = _defaults()
     if isinstance(data.get("hotkey"), str) and data["hotkey"].strip():
         out["hotkey"] = data["hotkey"].strip()
+    if isinstance(data.get("settings_hotkey"), str) and data["settings_hotkey"].strip():
+        out["settings_hotkey"] = data["settings_hotkey"].strip()
     if isinstance(data.get("auto_paste"), bool):
         out["auto_paste"] = data["auto_paste"]
     out["paste_modifiers"] = _sanitize_modifiers(data.get("paste_modifiers"))
@@ -334,6 +338,11 @@ class Settings:
     def hotkey(self) -> str:
         env = os.environ.get("BAKBAK_HOTKEY", "").strip()
         return env or str(self._data["hotkey"])
+
+    @property
+    def settings_hotkey(self) -> str:
+        env = os.environ.get("BAKBAK_SETTINGS_HOTKEY", "").strip()
+        return env or str(self._data["settings_hotkey"])
 
     @property
     def auto_paste(self) -> bool:
