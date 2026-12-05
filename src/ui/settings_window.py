@@ -2,13 +2,14 @@ import json
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEasingCurve, QEvent, QPropertyAnimation, QRect, Qt, QTimer
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
     QCursor,
     QGuiApplication,
     QPalette,
+    QResizeEvent,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
@@ -108,6 +109,24 @@ class SettingsWindow(QMainWindow):
         self._outer_stack.addWidget(self._main_root)
         self._outer_stack.addWidget(self._wizard)
 
+        self._top_bar_height = 38
+        self._top_bar_visible = False
+        self._top_bar = self._build_top_bar()
+        self._top_bar.setGeometry(
+            0, -self._top_bar_height, self.width(), self._top_bar_height
+        )
+        self._top_anim = QPropertyAnimation(self._top_bar, b"geometry", self)
+        self._top_anim.setDuration(140)
+        self._top_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._top_hide_timer = QTimer(self)
+        self._top_hide_timer.setSingleShot(True)
+        self._top_hide_timer.setInterval(220)
+        self._top_hide_timer.timeout.connect(self._hide_top_bar)
+
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
         self._connect_signals()
         self._select_page(0)
         self.apply_theme(self._theme_mode)
@@ -181,6 +200,84 @@ class SettingsWindow(QMainWindow):
 
         col.addStretch(1)
         return sidebar
+
+    def _build_top_bar(self) -> QFrame:
+        bar = QFrame(self)
+        bar.setObjectName("TopCloseBar")
+        row = QHBoxLayout(bar)
+        row.setContentsMargins(16, 4, 12, 4)
+        row.setSpacing(8)
+
+        title = QLabel("BakBak Settings")
+        title.setObjectName("MutedNote")
+        row.addWidget(title)
+        row.addStretch(1)
+
+        self._top_close_btn = QPushButton("Close")
+        self._top_close_btn.setObjectName("TopCloseButton")
+        self._top_close_btn.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self._top_close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._top_close_btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._top_close_btn.clicked.connect(self.close)
+        row.addWidget(self._top_close_btn)
+        bar.raise_()
+        return bar
+
+    def _show_top_bar(self) -> None:
+        self._top_hide_timer.stop()
+        if self._top_bar_visible:
+            return
+        self._top_bar_visible = True
+        self._top_bar.raise_()
+        self._top_anim.stop()
+        self._top_anim.setStartValue(self._top_bar.geometry())
+        self._top_anim.setEndValue(QRect(0, 0, self.width(), self._top_bar_height))
+        self._top_anim.start()
+
+    def _hide_top_bar(self) -> None:
+        if not self._top_bar_visible:
+            return
+        self._top_bar_visible = False
+        self._top_anim.stop()
+        self._top_anim.setStartValue(self._top_bar.geometry())
+        self._top_anim.setEndValue(
+            QRect(0, -self._top_bar_height, self.width(), self._top_bar_height)
+        )
+        self._top_anim.start()
+
+    def eventFilter(self, obj, event) -> bool:
+        if self.isVisible() and event.type() in (
+            QEvent.Type.MouseMove,
+            QEvent.Type.HoverMove,
+        ):
+            pos = self.mapFromGlobal(QCursor.pos())
+            inside_x = 0 <= pos.x() <= self.width()
+            if inside_x and 0 <= pos.y() <= 18:
+                self._show_top_bar()
+            elif self._top_bar_visible and (
+                not inside_x or pos.y() < 0 or pos.y() > self._top_bar_height + 8
+            ):
+                if not self._top_hide_timer.isActive():
+                    self._top_hide_timer.start()
+            elif (
+                self._top_bar_visible
+                and inside_x
+                and 0 <= pos.y() <= self._top_bar_height + 8
+            ):
+                self._top_hide_timer.stop()
+        elif (
+            event.type() == QEvent.Type.Leave
+            and obj is self
+            and self._top_bar_visible
+            and not self._top_hide_timer.isActive()
+        ):
+            self._top_hide_timer.start()
+        return super().eventFilter(obj, event)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        y = 0 if self._top_bar_visible else -self._top_bar_height
+        self._top_bar.setGeometry(0, y, self.width(), self._top_bar_height)
 
     def _build_footer(self) -> QFrame:
         footer = QFrame()
@@ -273,6 +370,7 @@ class SettingsWindow(QMainWindow):
         if isinstance(app, QGuiApplication):
             app.setPalette(pal)
         self.setStyleSheet(build_stylesheet(theme))
+        self._top_close_btn.setIcon(svg_icon("close", theme["text"], 15))
         for icon_name, btn in self._nav_buttons:
             active = bool(btn.property("active"))
             btn.setIcon(
