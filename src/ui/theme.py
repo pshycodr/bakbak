@@ -91,6 +91,12 @@ _ICONS = {
         '<line x1="12" y1="16" x2="12" y2="12"/>'
         '<circle cx="12" cy="8" r="0.8" fill="currentColor"/></svg>'
     ),
+    "close": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M18 6 6 18"/>'
+        '<path d="m6 6 12 12"/></svg>'
+    ),
 }
 
 
@@ -274,6 +280,32 @@ QFrame#CardDivider {{
 QFrame#FooterBar {{
     background-color: {theme["surface"]};
     border-top: 1px solid {theme["line"]};
+}}
+
+QFrame#TopCloseBar {{
+    background-color: {theme["surface2"]};
+    border-bottom: 1px solid {theme["line"]};
+}}
+
+QPushButton#TopCloseButton {{
+    background-color: transparent;
+    color: {theme["text"]};
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 600;
+}}
+
+QPushButton#TopCloseButton:hover {{
+    background-color: {theme["surface"]};
+    border: 1px solid {theme["error"]};
+    color: {theme["error"]};
+}}
+
+QPushButton#TopCloseButton:focus {{
+    border: 2px solid {theme["accent"]};
+    outline: none;
 }}
 
 QLabel#SettingTitle {{
