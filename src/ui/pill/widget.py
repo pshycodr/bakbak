@@ -1,0 +1,100 @@
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QPainter, QPaintEvent
+from PySide6.QtWidgets import QWidget
+
+from ui.pill.audio_level import AudioLevelTracker
+from ui.pill.clock import AnimationClock
+from ui.pill.constants import PILL_H, PILL_W
+from ui.pill.context import RenderContext
+from ui.pill.draw.shapes import pill_clip_path
+from ui.pill.states.base import PillState
+from ui.pill.states.listening import ListeningState
+from ui.pill.theme import PillTheme, get_pill_theme
+
+FRAME_INTERVAL_MS = 16
+
+
+class PillWidget(QWidget):
+    def __init__(
+        self,
+        theme: PillTheme | None = None,
+        show_label: bool = True,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+            | Qt.WindowType.X11BypassWindowManagerHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus
+            | Qt.WindowType.WindowTransparentForInput
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_X11DoNotAcceptFocus)
+        self.setFixedSize(PILL_W, PILL_H)
+
+        self._theme = theme or get_pill_theme()
+        self._show_label = show_label
+        self._levels = AudioLevelTracker()
+        self._clock = AnimationClock()
+        self._state: PillState = ListeningState()
+
+        self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._timer.setInterval(FRAME_INTERVAL_MS)
+        self._timer.timeout.connect(self._on_tick)
+
+    def set_theme(self, theme: PillTheme) -> None:
+        self._theme = theme
+        self.update()
+
+    def set_show_label(self, show_label: bool) -> None:
+        self._show_label = show_label
+        self.update()
+
+    def set_state(self, state: PillState) -> None:
+        self._state = state
+        self._clock.reset()
+        self.start_anim()
+        self.update()
+
+    def push_rms(self, rms: float) -> None:
+        self._levels.push_rms(rms)
+
+    def reset_levels(self) -> None:
+        self._levels.reset()
+
+    def start_anim(self) -> None:
+        if not self._timer.isActive():
+            self._timer.start()
+
+    def stop_anim(self) -> None:
+        if self._timer.isActive():
+            self._timer.stop()
+
+    def _on_tick(self) -> None:
+        u = self._clock.now()
+        if not self._state.loops and u >= self._state.settle_seconds + 0.1:
+            self.update()
+            self.stop_anim()
+            return
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.setClipPath(pill_clip_path())
+
+        ctx = RenderContext(
+            theme=self._theme,
+            show_label=self._show_label,
+            with_background=True,
+            level_at=self._levels.level_at,
+        )
+        self._state.paint(painter, self._clock.now(), ctx)
+        painter.end()
