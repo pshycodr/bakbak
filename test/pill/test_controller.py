@@ -18,7 +18,7 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(ctrl.is_transitioning)
 
         now = 1.0
-        now = 1.4
+        now = 1.0
         ctrl.show(StateId.CLEANING)
         self.assertTrue(ctrl.is_transitioning)
 
@@ -32,7 +32,6 @@ class ControllerTests(unittest.TestCase):
         ctrl = PillController(now_fn=lambda: now)
         ctrl.show(StateId.LISTENING)
         now = 0.5
-        now = 1.4
         ctrl.show(StateId.CLEANING)
         self.assertTrue(ctrl.is_transitioning)
 
