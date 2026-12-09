@@ -6,9 +6,9 @@ from ui.pill.audio_level import AudioLevelTracker
 from ui.pill.clock import AnimationClock
 from ui.pill.constants import PILL_H, PILL_W
 from ui.pill.context import RenderContext
+from ui.pill.controller import PillController
 from ui.pill.draw.shapes import pill_clip_path
-from ui.pill.states.base import PillState
-from ui.pill.states.listening import ListeningState
+from ui.pill.states.base import StateId
 from ui.pill.theme import PillTheme, get_pill_theme
 
 FRAME_INTERVAL_MS = 16
@@ -39,7 +39,8 @@ class PillWidget(QWidget):
         self._show_label = show_label
         self._levels = AudioLevelTracker()
         self._clock = AnimationClock()
-        self._state: PillState = ListeningState()
+        self.controller = PillController(now_fn=self._clock.now, parent=self)
+        self.controller.frame_needed.connect(self._on_frame_needed)
 
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -54,11 +55,13 @@ class PillWidget(QWidget):
         self._show_label = show_label
         self.update()
 
-    def set_state(self, state: PillState) -> None:
-        self._state = state
-        self._clock.reset()
-        self.start_anim()
-        self.update()
+    def show_state(
+        self,
+        state_id: StateId,
+        progress: float | None = None,
+        label: str | None = None,
+    ) -> None:
+        self.controller.show(state_id, progress=progress, label=label)
 
     def push_rms(self, rms: float) -> None:
         self._levels.push_rms(rms)
@@ -74,13 +77,15 @@ class PillWidget(QWidget):
         if self._timer.isActive():
             self._timer.stop()
 
-    def _on_tick(self) -> None:
-        u = self._clock.now()
-        if not self._state.loops and u >= self._state.settle_seconds + 0.1:
-            self.update()
-            self.stop_anim()
-            return
+    def _on_frame_needed(self) -> None:
+        self.start_anim()
         self.update()
+
+    def _on_tick(self) -> None:
+        keep_going = self.controller.advance(self._clock.now())
+        self.update()
+        if not keep_going:
+            self.stop_anim()
 
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
@@ -96,5 +101,7 @@ class PillWidget(QWidget):
             with_background=True,
             level_at=self._levels.level_at,
         )
-        self._state.paint(painter, self._clock.now(), ctx)
+        self.controller.paint(
+            painter, self._clock.now(), ctx, dpr=self.devicePixelRatioF()
+        )
         painter.end()
