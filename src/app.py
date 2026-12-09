@@ -93,6 +93,8 @@ class LiveApp(QObject):
             self._bubble.refresh_theme()
             if self._settings_window is not None:
                 self._settings_window.apply_theme(settings.theme)
+        if "pill.show_label" in changed:
+            self._bubble.pill.set_show_label(settings.pill_show_label)
         if "start_at_login" in changed:
             autostart.sync_autostart(settings.start_at_login)
         if "bubble_bottom_margin" in changed and self._bubble.isVisible():

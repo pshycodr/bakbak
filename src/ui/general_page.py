@@ -207,6 +207,16 @@ class GeneralPage(QWidget):
             )
         )
 
+        self.pill_label_toggle = self._make_toggle()
+        self.pill_label_toggle.toggled.connect(self._on_changed)
+        audio_card.add_row(
+            SettingRow(
+                "Show status text in the pill",
+                "Display the short status label on the right side of the pill.",
+                self.pill_label_toggle,
+            )
+        )
+
         self.margin_spin = QSpinBox()
         self.margin_spin.setRange(8, 300)
         self.margin_spin.setSuffix(" px")
@@ -389,6 +399,7 @@ class GeneralPage(QWidget):
                 combo.setCurrentIndex(max(idx, 0))
 
             self.live_transcript_toggle.setChecked(bool(draft["show_live_transcript"]))
+            self.pill_label_toggle.setChecked(bool(draft["pill"]["show_label"]))
             self.margin_spin.setValue(int(draft["bubble_bottom_margin"]))
         finally:
             self._syncing = False
@@ -410,4 +421,5 @@ class GeneralPage(QWidget):
         draft["clear_file"] = self.clear_combo.currentData()
         draft["whisper_model"] = self.whisper_combo.currentData()
         draft["show_live_transcript"] = self.live_transcript_toggle.isChecked()
+        draft["pill"]["show_label"] = self.pill_label_toggle.isChecked()
         draft["bubble_bottom_margin"] = self.margin_spin.value()

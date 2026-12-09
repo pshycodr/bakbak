@@ -47,7 +47,11 @@ class Bubble(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_X11DoNotAcceptFocus)
         self.setFixedSize(BUBBLE_WIDTH, BUBBLE_HEIGHT)
 
-        self.pill = PillWidget(theme=get_pill_theme(settings.theme), parent=self)
+        self.pill = PillWidget(
+            theme=get_pill_theme(settings.theme),
+            show_label=settings.pill_show_label,
+            parent=self,
+        )
         app = QGuiApplication.instance()
         if isinstance(app, QGuiApplication):
             app.styleHints().colorSchemeChanged.connect(self.refresh_theme)

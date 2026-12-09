@@ -85,6 +85,9 @@ def _defaults() -> dict[str, Any]:
         "ui": {
             "theme": "system",
         },
+        "pill": {
+            "show_label": True,
+        },
         "setup": {
             "completed": False,
         },
@@ -186,6 +189,10 @@ def _sanitize(
     ui = data.get("ui")
     if isinstance(ui, dict) and ui.get("theme") in THEME_OPTIONS:
         out["ui"]["theme"] = ui["theme"]
+
+    pill = data.get("pill")
+    if isinstance(pill, dict) and isinstance(pill.get("show_label"), bool):
+        out["pill"]["show_label"] = pill["show_label"]
 
     setup = data.get("setup")
     if isinstance(setup, dict) and isinstance(setup.get("completed"), bool):
@@ -308,6 +315,8 @@ class Settings:
                 merged["models"]["dir"] = value
             elif key == "theme":
                 merged["ui"]["theme"] = value
+            elif key == "pill_show_label":
+                merged["pill"]["show_label"] = value
             elif key == "setup_completed":
                 merged["setup"]["completed"] = value
             else:
@@ -414,6 +423,10 @@ class Settings:
     @property
     def theme(self) -> str:
         return str(self._data["ui"]["theme"])
+
+    @property
+    def pill_show_label(self) -> bool:
+        return bool(self._data["pill"]["show_label"])
 
     @property
     def setup_completed(self) -> bool:
