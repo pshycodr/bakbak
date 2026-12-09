@@ -201,12 +201,19 @@ class LiveSession(QThread):
                 language = lang
                 if confident:
                     self.language_locked.emit(language)
+                engine_handle = _engine_for(language)
+                cleaner_unloaded = (
+                    val.cleaner_required
+                    and getattr(self._pipeline.cleaner, "_obj", None) is None
+                )
+                engine_unloaded = getattr(engine_handle, "_obj", None) is None
+                if cleaner_unloaded or engine_unloaded:
+                    self.stage.emit("loading")
                 if val.cleaner_required:
                     self.stage.emit("cleaning")
                     cleaner = self._pipeline.cleaner.acquire()
                 else:
                     cleaner = None
-                engine_handle = _engine_for(language)
                 engine = engine_handle.acquire()
                 remaining_raw = full_raw
             else:

@@ -111,7 +111,7 @@ class LiveApp(QObject):
             print(f"Microphone error: {error}", file=sys.stderr)
             return
 
-        self._bubble.show_recording()
+        self._bubble.show_invocation()
         session = LiveSession(
             self._pipeline, self._recorder, fallback=self._last_language
         )
@@ -119,7 +119,7 @@ class LiveApp(QObject):
         session.partial_transcript.connect(self._bubble.set_transcript)
         session.stage.connect(self._on_stage)
         session.finished_result.connect(self._on_finished)
-        session.too_short.connect(self._bubble.hide_now)
+        session.too_short.connect(self._bubble.show_no_speech)
         session.failed.connect(self._on_failed)
         session.finished.connect(self._clear_session)
         self._session = session
@@ -133,7 +133,9 @@ class LiveApp(QObject):
         self._last_language = language
 
     def _on_stage(self, stage: str) -> None:
-        if stage == "cleaning":
+        if stage == "loading":
+            self._bubble.show_loading()
+        elif stage == "cleaning":
             self._bubble.show_processing("Cleaning")
         elif stage == "transcribing":
             self._bubble.show_processing("Transcribing")
@@ -142,7 +144,7 @@ class LiveApp(QObject):
 
     def _on_finished(self, language: str, text: str, copied: bool) -> None:
         if not text:
-            self._bubble.show_error("No speech heard")
+            self._bubble.show_no_speech()
             return
         if not copied:
             QGuiApplication.clipboard().setText(text)
@@ -152,7 +154,7 @@ class LiveApp(QObject):
     def _on_failed(self, message: str) -> None:
         print(f"Pipeline error: {message}", file=sys.stderr)
         if "Model not installed" in message:
-            self._bubble.show_error("Model not installed. Open settings.")
+            self._bubble.show_error("No model")
         else:
             self._bubble.show_error("Failed")
 
