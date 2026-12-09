@@ -89,8 +89,10 @@ class LiveApp(QObject):
             self._pipeline.mark_whisper_stale()
         if "models.dir" in changed:
             self._pipeline.mark_all_stale()
-        if "ui.theme" in changed and self._settings_window is not None:
-            self._settings_window.apply_theme(settings.theme)
+        if "ui.theme" in changed:
+            self._bubble.refresh_theme()
+            if self._settings_window is not None:
+                self._settings_window.apply_theme(settings.theme)
         if "start_at_login" in changed:
             autostart.sync_autostart(settings.start_at_login)
         if "bubble_bottom_margin" in changed and self._bubble.isVisible():

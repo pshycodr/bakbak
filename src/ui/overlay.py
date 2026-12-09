@@ -19,6 +19,7 @@ from constants.config import (
 )
 from constants.settings import settings
 from ui.pill.states.base import StateId
+from ui.pill.theme import get_pill_theme
 from ui.pill.widget import PillWidget
 
 _TRANSCRIPT_GAP = 8
@@ -46,7 +47,10 @@ class Bubble(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_X11DoNotAcceptFocus)
         self.setFixedSize(BUBBLE_WIDTH, BUBBLE_HEIGHT)
 
-        self.pill = PillWidget(parent=self)
+        self.pill = PillWidget(theme=get_pill_theme(settings.theme), parent=self)
+        app = QGuiApplication.instance()
+        if isinstance(app, QGuiApplication):
+            app.styleHints().colorSchemeChanged.connect(self.refresh_theme)
         self._recording = False
         self._transcript = ""
         self._card_height = 0
@@ -190,6 +194,10 @@ class Bubble(QWidget):
         self.setFixedSize(target_w, target_h)
         self.setGeometry(x, y, target_w, target_h)
         self.pill.move((target_w - BUBBLE_WIDTH) // 2, target_h - BUBBLE_HEIGHT)
+
+    def refresh_theme(self, *_args) -> None:
+        self.pill.set_theme(get_pill_theme(settings.theme))
+        self.update()
 
     def reposition(self) -> None:
         self._sync_geometry()
