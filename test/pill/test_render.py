@@ -1,0 +1,112 @@
+import unittest
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtWidgets import QApplication
+
+from ui.pill.constants import PILL_H, PILL_W
+from ui.pill.context import RenderContext
+from ui.pill.draw.shapes import pill_clip_path, polyline_prefix
+from ui.pill.states.cleaning import CleaningState
+from ui.pill.states.done import DoneState
+from ui.pill.states.error import ErrorState
+from ui.pill.states.formatting import FormattingState
+from ui.pill.states.invocation import InvocationState
+from ui.pill.states.listening import ListeningState
+from ui.pill.states.loading import LoadingState
+from ui.pill.states.no_speech import NoSpeechState
+from ui.pill.states.transcribing import TranscribingState
+from ui.pill.theme import DARK_PILL, LIGHT_PILL, PillTheme
+from ui.pill.transition import SlideTransition
+
+_APP = QApplication.instance() or QApplication([])
+
+_STATES = (
+    InvocationState,
+    LoadingState,
+    ListeningState,
+    CleaningState,
+    TranscribingState,
+    FormattingState,
+    DoneState,
+    ErrorState,
+    NoSpeechState,
+)
+_U_VALUES = (0.0, 0.1, 0.3, 0.6, 1.0, 1.5, 2.5)
+_CORNERS = ((0, 0), (PILL_W - 1, 0), (0, PILL_H - 1), (PILL_W - 1, PILL_H - 1))
+
+
+def _render(state, u: float, theme: PillTheme) -> QImage:
+    img = QImage(PILL_W, PILL_H, QImage.Format.Format_ARGB32_Premultiplied)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.setClipPath(pill_clip_path())
+    ctx = RenderContext(
+        theme=theme,
+        show_label=True,
+        with_background=True,
+        level_at=lambda _d: 0.4,
+        progress=0.5,
+    )
+    state.paint(p, u, ctx)
+    p.end()
+    return img
+
+
+class RenderSanityTests(unittest.TestCase):
+    def test_polyline_prefix_lengths(self) -> None:
+        pts = [(0.0, 0.0), (3.0, 4.0), (15.0, 4.0)]
+        self.assertAlmostEqual(polyline_prefix(pts, 0.0).length(), 0.0, places=5)
+        self.assertAlmostEqual(polyline_prefix(pts, 0.5).length(), 8.5, places=5)
+        self.assertAlmostEqual(polyline_prefix(pts, 1.0).length(), 17.0, places=5)
+
+    def test_all_states_render_inside_pill_for_both_themes(self) -> None:
+        for theme in (DARK_PILL, LIGHT_PILL):
+            for cls in _STATES:
+                state = cls()
+                for u in _U_VALUES:
+                    img = _render(state, u, theme)
+                    self.assertGreater(
+                        img.pixelColor(PILL_W // 2, PILL_H // 2).alpha(), 0
+                    )
+                    for cx, cy in _CORNERS:
+                        self.assertEqual(img.pixelColor(cx, cy).alpha(), 0)
+
+    def test_transition_endpoints_match_states(self) -> None:
+        old_s = ListeningState()
+        new_s = CleaningState()
+        for theme in (DARK_PILL, LIGHT_PILL):
+            expected_start = _render(old_s, 0.4, theme)
+            expected_end = _render(new_s, 0.2, theme)
+            trans = SlideTransition()
+            ctx = RenderContext(
+                theme=theme,
+                show_label=True,
+                with_background=False,
+                level_at=lambda _d: 0.4,
+                progress=0.5,
+            )
+
+            imgs: list[QImage] = []
+            for p_val in (0.0, 0.5, 1.0):
+                img = QImage(PILL_W, PILL_H, QImage.Format.Format_ARGB32_Premultiplied)
+                img.fill(Qt.GlobalColor.transparent)
+                p = QPainter(img)
+                p.setRenderHint(QPainter.RenderHint.Antialiasing)
+                p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                trans.paint(p, old_s, 0.4, ctx, new_s, 0.2, ctx, p_val, dpr=1.0)
+                p.end()
+                for cx, cy in _CORNERS:
+                    self.assertEqual(img.pixelColor(cx, cy).alpha(), 0)
+                imgs.append(img)
+
+            self.assertEqual(imgs[0], expected_start)
+            self.assertEqual(imgs[2], expected_end)
+
+
+if __name__ == "__main__":
+    unittest.main()
