@@ -15,6 +15,7 @@ from PySide6.QtGui import (
     QPaintEvent,
     QPen,
     QTextBlockFormat,
+    QTextCharFormat,
     QTextCursor,
     QTextDocument,
 )
@@ -234,7 +235,7 @@ class Bubble(QWidget):
         if hold_ms is not None:
             self._hide_timer.start(hold_ms)
 
-    def _build_doc(self, text_width: float) -> QTextDocument:
+    def _build_doc(self, text_width: float, color=None) -> QTextDocument:
         doc = QTextDocument()
         doc.setDefaultFont(self._font)
         doc.setDocumentMargin(0.0)
@@ -245,7 +246,10 @@ class Bubble(QWidget):
             _LINE_HEIGHT_PCT, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value
         )
         cursor.setBlockFormat(fmt)
-        cursor.insertText(self._transcript)
+        char_fmt = QTextCharFormat()
+        if color is not None:
+            char_fmt.setForeground(color)
+        cursor.insertText(self._transcript, char_fmt)
         return doc
 
     def _measure_card_height(self) -> int:
@@ -302,12 +306,10 @@ class Bubble(QWidget):
             w - 2.0 * _TRANSCRIPT_PAD_X,
             self._card_height - 2.0 * _TRANSCRIPT_PAD_Y,
         )
-        doc = self._build_doc(inner.width())
-        doc.setDefaultStyleSheet(f"body {{ color: {theme.fg.name()}; }}")
+        doc = self._build_doc(inner.width(), theme.fg)
         p.setClipRect(inner)
         scroll_y = max(0.0, doc.size().height() - inner.height())
         p.translate(inner.left(), inner.top() - scroll_y)
-        p.setPen(theme.fg)
         doc.drawContents(p)
         p.restore()
 
