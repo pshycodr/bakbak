@@ -24,6 +24,7 @@ from constants.config import BUBBLE_HEIGHT, BUBBLE_WIDTH
 from constants.settings import settings
 from ui.pill.states.base import StateId
 from ui.pill.theme import DARK_PILL, get_pill_theme, with_alpha
+from ui.pill.typewriter import TypewriterBuffer
 from ui.pill.widget import PillWidget
 
 _TRANSCRIPT_GAP = 8
@@ -36,6 +37,7 @@ _LINE_HEIGHT_PCT = 145.0
 _MAX_VISIBLE_LINES = 4
 _CARD_SLIDE_PX = 6.0
 _CARD_FADE_MS = 250
+_TYPEWRITER_INTERVAL_MS = 18
 _INVOCATION_TO_LISTENING_MS = 1100
 _HOLD_DONE_MS = 900
 _HOLD_ERROR_MS = 1800
@@ -69,6 +71,7 @@ class Bubble(QWidget):
 
         self._recording = False
         self._transcript = ""
+        self._typewriter = TypewriterBuffer()
         self._card_height = 0
         self._card_opacity = 0.0
 
@@ -79,6 +82,10 @@ class Bubble(QWidget):
         self._card_anim = QPropertyAnimation(self, b"card_opacity", self)
         self._card_anim.setDuration(_CARD_FADE_MS)
         self._card_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        self._type_timer = QTimer(self)
+        self._type_timer.setInterval(_TYPEWRITER_INTERVAL_MS)
+        self._type_timer.timeout.connect(self._tick_typewriter)
 
         self._listen_timer = QTimer(self)
         self._listen_timer.setSingleShot(True)
@@ -100,6 +107,8 @@ class Bubble(QWidget):
 
     def show_invocation(self) -> None:
         self._hide_timer.stop()
+        self._type_timer.stop()
+        self._typewriter.reset()
         self._recording = True
         self._transcript = ""
         self._card_opacity = 0.0
@@ -125,13 +134,33 @@ class Bubble(QWidget):
         if not self._recording:
             return
         had_text = bool(self._transcript)
-        self._transcript = text.strip()
+        needs_more = self._typewriter.set_target(text)
+        self._transcript = self._typewriter.visible
+        if needs_more:
+            if not self._type_timer.isActive():
+                self._type_timer.start()
+        else:
+            self._type_timer.stop()
         self._sync_geometry()
         if self._transcript and not had_text:
             self._animate_card(1.0)
-        elif not self._transcript and had_text:
+        elif not self._transcript and had_text and not needs_more:
             self._animate_card(0.0)
         self.update()
+
+    def _tick_typewriter(self) -> None:
+        if not self._recording:
+            self._type_timer.stop()
+            return
+        had_text = bool(self._transcript)
+        needs_more = self._typewriter.step()
+        self._transcript = self._typewriter.visible
+        self._sync_geometry()
+        if self._transcript and not had_text:
+            self._animate_card(1.0)
+        self.update()
+        if not needs_more:
+            self._type_timer.stop()
 
     def show_loading(self, progress: float | None = None) -> None:
         self._stop_recording_text()
@@ -162,6 +191,8 @@ class Bubble(QWidget):
     def _stop_recording_text(self) -> None:
         self._recording = False
         self._listen_timer.stop()
+        self._type_timer.stop()
+        self._typewriter.reset()
         self._transcript = ""
         self._card_opacity = 0.0
 
