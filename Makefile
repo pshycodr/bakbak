@@ -35,6 +35,6 @@ format-check:
 	uv run ruff format --check src/ test/
 
 test:
-	uv run python -m unittest discover -s test -v
+	QT_QPA_PLATFORM=offscreen uv run python -m unittest discover -s test -v
 
 check: lint format-check test

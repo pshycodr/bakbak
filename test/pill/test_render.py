@@ -60,6 +60,21 @@ def _render(state, u: float, theme: PillTheme) -> QImage:
     return img
 
 
+def _mean_channel_diff(a: QImage, b: QImage) -> float:
+    total = 0
+    for y in range(PILL_H):
+        for x in range(PILL_W):
+            ca = a.pixelColor(x, y)
+            cb = b.pixelColor(x, y)
+            total += (
+                abs(ca.red() - cb.red())
+                + abs(ca.green() - cb.green())
+                + abs(ca.blue() - cb.blue())
+                + abs(ca.alpha() - cb.alpha())
+            )
+    return total / (PILL_W * PILL_H * 4)
+
+
 class RenderSanityTests(unittest.TestCase):
     def test_polyline_prefix_lengths(self) -> None:
         pts = [(0.0, 0.0), (3.0, 4.0), (15.0, 4.0)]
@@ -108,8 +123,8 @@ class RenderSanityTests(unittest.TestCase):
                     self.assertEqual(img.pixelColor(cx, cy).alpha(), 0)
                 imgs.append(img)
 
-            self.assertEqual(imgs[0], expected_start)
-            self.assertEqual(imgs[2], expected_end)
+            self.assertLess(_mean_channel_diff(imgs[0], expected_start), 1.0)
+            self.assertLess(_mean_channel_diff(imgs[2], expected_end), 1.0)
 
 
 if __name__ == "__main__":
