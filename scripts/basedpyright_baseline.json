@@ -1,0 +1,17 @@
+{
+  "src/audio/speech_gate.py": 1,
+  "src/main.py": 1,
+  "src/models/detector.py": 1,
+  "src/models/engines.py": 3,
+  "src/models/hima_onnx.py": 18,
+  "src/models/transcriber.py": 1,
+  "src/system/hotkey.py": 2,
+  "src/system/single_instance.py": 2,
+  "src/ui/general_page.py": 1,
+  "src/ui/settings_window.py": 5,
+  "src/ui/setup_wizard.py": 17,
+  "src/ui/widgets.py": 1,
+  "test/test_download_manager.py": 1,
+  "test/test_engines.py": 2,
+  "test/test_speech_gate.py": 6
+}

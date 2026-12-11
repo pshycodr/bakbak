@@ -34,7 +34,10 @@ format:
 format-check:
 	uv run ruff format --check src/ test/
 
+typecheck:
+	uv run python scripts/check_types.py
+
 test:
 	QT_QPA_PLATFORM=offscreen uv run python -m unittest discover -s test -v
 
-check: lint format-check test
+check: lint format-check typecheck test
