@@ -64,3 +64,16 @@ def split_chunks_16k(
     if remaining.size > 0:
         chunks.append(remaining)
     return chunks
+
+
+def trim_speech_16k(audio_16k: np.ndarray) -> np.ndarray:
+    """Return audio trimmed to speech bounds, or empty if no speech is present."""
+    if audio_16k.size == 0:
+        return audio_16k
+    options = VadOptions(speech_pad_ms=200)
+    segments = get_speech_timestamps(audio_16k, options, sampling_rate=SAMPLE_RATE_16K)
+    if not segments:
+        return np.empty(0, dtype=np.float32)
+    start = max(0, int(segments[0]["start"]))
+    end = min(audio_16k.size, int(segments[-1]["end"]))
+    return audio_16k[start:end]

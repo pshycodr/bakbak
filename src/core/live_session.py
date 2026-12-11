@@ -9,7 +9,7 @@ from scipy.signal import resample_poly
 
 from audio.recorder import Recorder
 from audio.speech_gate import SpeechGate, choose_language
-from audio.vad import find_pause_split, split_chunks_16k
+from audio.vad import find_pause_split, split_chunks_16k, trim_speech_16k
 from constants.config import (
     LIVE_CHUNK_SECONDS,
     MAX_CHUNK_SECONDS,
@@ -151,7 +151,12 @@ class LiveSession(QThread):
                 if split_at is not None:
                     closed_chunk = open_16k[:split_at]
                     open_16k = open_16k[split_at:]
-                    text = engine.transcribe_array(closed_chunk, language)
+                    voiced = self._voiced(closed_chunk)
+                    text = (
+                        engine.transcribe_array(voiced, language)
+                        if voiced.size > 0
+                        else ""
+                    )
                     if text:
                         committed_parts.append(text)
                         if settings.show_live_transcript:
@@ -161,8 +166,11 @@ class LiveSession(QThread):
 
                 now = time.monotonic()
                 if open_16k.size >= 8_000 and now - last_live_at >= LIVE_CHUNK_SECONDS:
-                    provisional = engine.transcribe_array(
-                        open_16k, language, temperature=0.0
+                    voiced = self._voiced(open_16k)
+                    provisional = (
+                        engine.transcribe_array(voiced, language, temperature=0.0)
+                        if voiced.size > 0
+                        else ""
                     )
                     if settings.show_live_transcript:
                         display = (
@@ -242,7 +250,10 @@ class LiveSession(QThread):
                 for chunk in split_chunks_16k(
                     open_16k, MAX_CHUNK_SECONDS, VAD_MIN_SILENCE_MS
                 ):
-                    tail = engine.transcribe_array(chunk, language)
+                    voiced = self._voiced(chunk)
+                    if voiced.size == 0:
+                        continue
+                    tail = engine.transcribe_array(voiced, language)
                     if tail:
                         committed_parts.append(tail)
 
@@ -273,6 +284,9 @@ class LiveSession(QThread):
                 engine_handle.release()
             self._pipeline.formatter.release()
             release_memory()
+
+    def _voiced(self, audio_16k: np.ndarray) -> np.ndarray:
+        return audio_16k if self._vad is not None else trim_speech_16k(audio_16k)
 
     def _detect_probs(self, audio_16k: np.ndarray) -> dict[str, float]:
         detector = self._pipeline.detector.acquire()
