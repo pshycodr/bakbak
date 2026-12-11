@@ -14,9 +14,11 @@ dependencies = [
     "huggingface-hub>=2.4.0",
     "llama-cpp-python>=0.3.38",
     "numpy>=2.5.5",
+    "onnx-asr>=0.13.0",
     "onnxruntime>=1.32.0",
     "pyside6>=6.12.1",
     "scipy>=1.18.1",
+    "sherpa-onnx>=2.0.4",
     "sounddevice>=0.5.6",
     "soundfile>=0.14.0",
 ]
