@@ -157,8 +157,9 @@ class LiveApp(QObject):
 
     def _on_failed(self, message: str) -> None:
         print(f"Pipeline error: {message}", file=sys.stderr)
-        if "Model not installed" in message:
+        if "Model not installed" in message or "No model installed" in message:
             self._bubble.show_error("No model")
+            self.open_models()
         else:
             self._bubble.show_error("Failed")
 

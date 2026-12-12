@@ -164,8 +164,13 @@ class LiveSession(QThread):
                     last_live_at = time.monotonic()
                     continue
 
+                live_ok = getattr(engine, "live_preview", True)
                 now = time.monotonic()
-                if open_16k.size >= 8_000 and now - last_live_at >= LIVE_CHUNK_SECONDS:
+                if (
+                    live_ok
+                    and open_16k.size >= 8_000
+                    and now - last_live_at >= LIVE_CHUNK_SECONDS
+                ):
                     voiced = self._voiced(open_16k)
                     provisional = (
                         engine.transcribe_array(voiced, language, temperature=0.0)
@@ -263,7 +268,7 @@ class LiveSession(QThread):
                 engine_handle = None
 
             full_transcript = " ".join(committed_parts).strip()
-            if language == "en" and full_transcript and val.formatter_required:
+            if language == "en" and full_transcript and settings.formatter_enabled:
                 self.stage.emit("formatting")
                 final_text = self._pipeline.formatter.format(full_transcript)
             else:
