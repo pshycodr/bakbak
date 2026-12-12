@@ -190,6 +190,10 @@ QFrame#Sidebar {{
     border-right: 1px solid {theme["line"]};
 }}
 
+QLabel {{
+    color: {theme["text"]};
+}}
+
 QLabel#AppTitle {{
     font-size: 18px;
     font-weight: 700;
@@ -252,7 +256,18 @@ QLabel#SectionHeader {{
     letter-spacing: 0.6px;
 }}
 
-QFrame#SettingCard, QFrame#SurfaceCard, QFrame#RoutingCard {{
+QLabel#SectionHeading {{
+    font-size: 14px;
+    font-weight: 600;
+    color: {theme["text"]};
+}}
+
+QLabel#Helper {{
+    font-size: 12px;
+    color: {theme["muted"]};
+}}
+
+QFrame#SettingCard, QFrame#SurfaceCard, QFrame#RoutingCard, QFrame#Card {{
     background-color: {theme["surface"]};
     border: 1px solid {theme["line"]};
     border-radius: 12px;
