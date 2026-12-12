@@ -1,0 +1,168 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from constants.settings import Settings, settings
+from core.pipeline import Pipeline
+from core.roles import (
+    NoModelInstalledError,
+    migrate_roles,
+    resolve_model_for_language,
+    role_for_language,
+    validate_role_assignment,
+)
+from models.download.storage import detect_hf_cache
+from models.registry import index_registry, load_registry
+
+
+class _FakeFormatter:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def format(self, text: str) -> str:
+        self.calls.append(text)
+        return f"formatted:{text}"
+
+
+class _FakeCleaner:
+    def clean(self, path: str) -> str:
+        return path
+
+
+class _FakeEngine:
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def transcribe(self, path: str, language: str) -> str:
+        del path, language
+        return self._text
+
+
+class _FakeTranscriber:
+    def __init__(self, text: str) -> None:
+        self._engine = _FakeEngine(text)
+
+    def engine_for(self, language: str) -> _FakeEngine:
+        del language
+        return self._engine
+
+    def transcribe(self, path: str, language: str) -> str:
+        del path, language
+        return self._engine._text
+
+
+class RolesAndRoutingTests(unittest.TestCase):
+    def test_role_for_language(self) -> None:
+        self.assertEqual(role_for_language("en"), "english")
+        self.assertEqual(role_for_language("hi"), "indian")
+        self.assertEqual(role_for_language("bn"), "indian")
+        self.assertEqual(role_for_language("fr"), "other")
+
+    def test_routing_matrix_with_fallback_and_missing_error(self) -> None:
+        entries = load_registry()
+        roles = {
+            "english": "whisper-small.en",
+            "indian": "hima-asr-onnx-int8",
+            "other": "",
+        }
+        installed = {"hima-asr-onnx-int8"}
+
+        en_pick = resolve_model_for_language(
+            "en", roles, entries, lambda e: e.id in installed
+        )
+        self.assertEqual(en_pick.id, "hima-asr-onnx-int8")
+
+        hi_pick = resolve_model_for_language(
+            "hi", roles, entries, lambda e: e.id in installed
+        )
+        self.assertEqual(hi_pick.id, "hima-asr-onnx-int8")
+
+        with self.assertRaises(NoModelInstalledError) as ctx:
+            resolve_model_for_language(
+                "ja", roles, entries, lambda e: e.id in installed
+            )
+        self.assertEqual(str(ctx.exception), "No model installed for ja")
+
+    def test_validate_role_assignment_checks_enabled_languages(self) -> None:
+        by_id = index_registry(load_registry())
+        ok, err = validate_role_assignment(
+            "indian", by_id["whisper-small.en"], ["en", "hi", "bn"]
+        )
+        self.assertFalse(ok)
+        self.assertIn("hi", err or "")
+
+        ok2, err2 = validate_role_assignment(
+            "indian", by_id["hima-asr-onnx-int8"], ["en", "hi", "bn"]
+        )
+        self.assertTrue(ok2)
+        self.assertIsNone(err2)
+
+    def test_migrate_old_config_and_settings_persistence(self) -> None:
+        roles = migrate_roles(
+            {
+                "whisper_model": "base.en",
+                "engines": {
+                    "whisper_enabled": True,
+                    "hima_enabled": True,
+                    "english_engine": "whisper",
+                },
+            }
+        )
+        self.assertEqual(
+            roles,
+            {
+                "english": "whisper-base.en",
+                "indian": "hima-asr-onnx-int8",
+                "other": "",
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            cfg.write_text(
+                json.dumps(
+                    {
+                        "whisper_model": "small.en",
+                        "engines": {
+                            "whisper_enabled": True,
+                            "hima_enabled": True,
+                            "english_engine": "hima",
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = Settings(cfg)
+            self.assertEqual(loaded.roles["english"], "hima-asr-onnx-int8")
+            self.assertEqual(loaded.roles["indian"], "hima-asr-onnx-int8")
+
+    def test_detect_hf_cache_finds_local_dir(self) -> None:
+        by_id = index_registry(load_registry())
+        entry = by_id["whisper-small.en"]
+        found = detect_hf_cache(entry, [Path(".cache/huggingface")])
+        self.assertIsNotNone(found)
+
+    def test_formatter_runs_on_all_english_even_via_hima_and_never_on_indic(
+        self,
+    ) -> None:
+        fmt = _FakeFormatter()
+        pipe = Pipeline(_FakeCleaner(), None, _FakeTranscriber("hello world"), fmt)
+        with patch.object(settings, "save"):
+            snap = settings.snapshot()
+            try:
+                settings.update(
+                    engines={
+                        "whisper_enabled": True,
+                        "hima_enabled": True,
+                        "english_engine": "hima",
+                    },
+                    pipeline={"cleaner_enabled": False, "formatter_enabled": True},
+                )
+                res_en = pipe.run("dummy.wav", language="en")
+                res_hi = pipe.run("dummy.wav", language="hi")
+                self.assertEqual(res_en.text, "formatted:hello world")
+                self.assertEqual(res_hi.text, "hello world")
+                self.assertEqual(fmt.calls, ["hello world"])
+            finally:
+                settings.apply_snapshot(snap)
