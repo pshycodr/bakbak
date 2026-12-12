@@ -140,8 +140,17 @@ class RolesAndRoutingTests(unittest.TestCase):
     def test_detect_hf_cache_finds_local_dir(self) -> None:
         by_id = index_registry(load_registry())
         entry = by_id["whisper-small.en"]
-        found = detect_hf_cache(entry, [Path(".cache/huggingface")])
-        self.assertIsNotNone(found)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            local_dir = root / "local" / "Systran--faster-whisper-small.en"
+            local_dir.mkdir(parents=True)
+            for mf in entry.files:
+                fp = local_dir / mf.path
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                with fp.open("wb") as handle:
+                    handle.truncate(mf.size)
+            found = detect_hf_cache(entry, [root])
+            self.assertEqual(found, local_dir)
 
     def test_formatter_runs_on_all_english_even_via_hima_and_never_on_indic(
         self,
