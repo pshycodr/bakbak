@@ -38,7 +38,7 @@ from models.download import DownloadManager
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
 from ui.languages_page import LanguagesPage
-from ui.models_page import ModelsPage
+from ui.models import ModelsPage
 from ui.pipeline_page import PipelinePage
 from ui.setup_wizard import SetupWizard
 from ui.theme import app_icon, build_stylesheet, get_theme, logo_pixmap, svg_icon
@@ -63,6 +63,7 @@ class SettingsWindow(QMainWindow):
         self._quit_requested = False
 
         self._downloader = DownloadManager(self)
+        self._downloader.set_models_dir(settings.models_dir)
         self._draft: dict[str, Any] = settings.snapshot()
         self._theme_mode: str = settings.theme
         self._nav_buttons: list[tuple[str, QPushButton]] = []
@@ -491,7 +492,6 @@ class SettingsWindow(QMainWindow):
 
         clicked = box.clickedButton()
         if clicked == cancel_btn:
-            self.models_page.folder_row.path_edit.setText(old_path)
             return
         if clicked == move_btn:
             self._pending_folder_move = (
