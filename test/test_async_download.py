@@ -1,0 +1,235 @@
+import hashlib
+import json
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import ClassVar
+
+from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtWidgets import QApplication
+
+from models.download import AsyncDownloadManager, is_entry_installed, remove_model_files
+from schemas.models import RegistryEntry, RegistryFile, RegistrySource
+
+
+class _FakeStorage:
+    def __init__(self, free_bytes: int, valid: bool = True) -> None:
+        self._free = free_bytes
+        self._valid = valid
+
+    def bytesAvailable(self) -> int:
+        return self._free
+
+    def isValid(self) -> bool:
+        return self._valid
+
+
+class _RangeHandler(BaseHTTPRequestHandler):
+    payloads: ClassVar[dict[str, bytes]] = {}
+
+    def log_message(self, format: str, *args: object) -> None:
+        del format, args
+
+    def do_GET(self) -> None:
+        data = self.payloads.get(self.path)
+        if data is None:
+            self.send_response(404)
+            self.end_headers()
+            return
+        rng = self.headers.get("Range")
+        if rng and rng.startswith("bytes="):
+            start = int(rng.removeprefix("bytes=").split("-", 1)[0])
+            chunk = data[start:]
+            self.send_response(206)
+            self.send_header(
+                "Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}"
+            )
+            self.send_header("Content-Length", str(len(chunk)))
+            self.end_headers()
+            self.wfile.write(chunk)
+            return
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def _make_entry(
+    model_id: str,
+    rel_path: str,
+    data: bytes,
+    *,
+    sha256: str | None = None,
+    size: int | None = None,
+) -> RegistryEntry:
+    digest = sha256 if sha256 is not None else hashlib.sha256(data).hexdigest()
+    fsize = size if size is not None else len(data)
+    return RegistryEntry(
+        id=model_id,
+        name=model_id,
+        vendor="Test",
+        family="Test",
+        category="transcription",
+        description="Test",
+        source=RegistrySource("huggingface", "test/repo", "a" * 40),
+        files=(RegistryFile(rel_path, fsize, digest),),
+        total_bytes=fsize,
+        backend="whisper",
+        precision="int8",
+        params_m=1.0,
+        languages=("en",),
+        modes=("offline",),
+        license="MIT",
+        commercial_use=True,
+        gated=False,
+        est_ram_mb=100,
+        ram_source="estimated",
+        cpu_ok=True,
+        gpu_required=False,
+        live_preview=True,
+        max_audio_seconds=30,
+        needs_language_hint=False,
+        status="experimental",
+        unavailable_reason="",
+        notes="",
+        info_url="https://huggingface.co/test/repo",
+    )
+
+
+def _run_until_finished(mgr: AsyncDownloadManager, timeout_ms: int = 5000) -> None:
+    loop = QEventLoop()
+    mgr.queue_finished.connect(loop.quit)
+    QTimer.singleShot(timeout_ms, loop.quit)
+    loop.exec()
+
+
+class AsyncDownloadTests(unittest.TestCase):
+    server: ClassVar[ThreadingHTTPServer]
+    thread: ClassVar[threading.Thread]
+    base_url: ClassVar[str]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        QApplication.instance() or QApplication([])
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), _RangeHandler)
+        port = cls.server.server_address[1]
+        cls.base_url = f"http://127.0.0.1:{port}"
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def test_download_success_and_remove_protection(self) -> None:
+        payload = b"hello bakbak model weights" * 100
+        entry = _make_entry("m1", "model.bin", payload)
+        _RangeHandler.payloads[f"/test/repo/resolve/{'a' * 40}/model.bin"] = payload
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mgr = AsyncDownloadManager(
+                root,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            mgr.enqueue(entry)
+            _run_until_finished(mgr)
+            self.assertEqual(mgr.state_of(entry), "installed")
+            self.assertTrue(is_entry_installed(root, entry))
+            with self.assertRaises(ValueError):
+                remove_model_files(root, entry, {"m1"})
+            remove_model_files(root, entry, set())
+            self.assertFalse(is_entry_installed(root, entry))
+
+    def test_resume_from_part_file(self) -> None:
+        payload = b"0123456789abcdef" * 500
+        entry = _make_entry("m-res", "weights.bin", payload)
+        url_path = f"/test/repo/resolve/{'a' * 40}/weights.bin"
+        _RangeHandler.payloads[url_path] = payload
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / f"m-res@{'a' * 40}"
+            dest.mkdir(parents=True)
+            part = dest / "weights.bin.part"
+            meta = dest / "weights.bin.part.meta.json"
+            part.write_bytes(payload[:1000])
+            meta.write_text(
+                json.dumps({"url": f"{self.base_url}{url_path}", "size": len(payload)}),
+                encoding="utf-8",
+            )
+            mgr = AsyncDownloadManager(
+                root,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            mgr.enqueue(entry)
+            _run_until_finished(mgr)
+            self.assertEqual(mgr.state_of(entry), "installed")
+            self.assertEqual((dest / "weights.bin").read_bytes(), payload)
+
+    def test_corrupted_hash_fails_and_cleans_part(self) -> None:
+        payload = b"corrupt-data-test" * 20
+        entry = _make_entry("m-bad", "bad.bin", payload, sha256="0" * 64)
+        _RangeHandler.payloads[f"/test/repo/resolve/{'a' * 40}/bad.bin"] = payload
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mgr = AsyncDownloadManager(
+                root,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            mgr.enqueue(entry)
+            _run_until_finished(mgr)
+            self.assertEqual(mgr.state_of(entry), "failed")
+            self.assertIn("SHA-256", mgr.error_of("m-bad"))
+            dest = root / f"m-bad@{'a' * 40}"
+            self.assertFalse((dest / "bad.bin.part").exists())
+
+    def test_disk_space_check_rejects_insufficient(self) -> None:
+        payload = b"x" * 1024
+        entry = _make_entry("m-full", "f.bin", payload)
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = AsyncDownloadManager(
+                Path(tmp),
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+                storage_factory=lambda _p: _FakeStorage(100),
+            )
+            mgr.enqueue(entry)
+            self.assertEqual(mgr.state_of(entry), "failed")
+            self.assertIn("disk space", mgr.error_of("m-full"))
+
+    def test_cancel_leaves_no_part_file(self) -> None:
+        payload = b"cancel-me" * 100_000
+        entry = _make_entry("m-cancel", "c.bin", payload)
+        _RangeHandler.payloads[f"/test/repo/resolve/{'a' * 40}/c.bin"] = payload
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mgr = AsyncDownloadManager(
+                root,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            loop = QEventLoop()
+            cancelled = False
+
+            def on_prog(
+                mid: str, done: int, total: int, speed: float, eta: int
+            ) -> None:
+                nonlocal cancelled
+                del total, speed, eta
+                if mid == "m-cancel" and not cancelled and done > 0:
+                    cancelled = True
+                    mgr.cancel_model("m-cancel")
+                    QTimer.singleShot(50, loop.quit)
+
+            mgr.progress.connect(on_prog)
+            mgr.enqueue(entry)
+            QTimer.singleShot(3000, loop.quit)
+            loop.exec()
+            self.assertTrue(cancelled)
+            self.assertEqual(mgr.state_of(entry), "not_installed")
+            self.assertEqual(list(root.rglob("*.part")), [])
