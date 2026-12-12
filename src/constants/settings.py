@@ -84,6 +84,12 @@ def _defaults() -> dict[str, Any]:
         },
         "ui": {
             "theme": "system",
+            "reduce_motion": False,
+        },
+        "roles": {
+            "english": "whisper-small.en",
+            "indian": "hima-asr-onnx-int8",
+            "other": "",
         },
         "pill": {
             "show_label": True,
@@ -187,8 +193,21 @@ def _sanitize(
             out["models"]["dir"] = raw_dir
 
     ui = data.get("ui")
-    if isinstance(ui, dict) and ui.get("theme") in THEME_OPTIONS:
-        out["ui"]["theme"] = ui["theme"]
+    if isinstance(ui, dict):
+        if ui.get("theme") in THEME_OPTIONS:
+            out["ui"]["theme"] = ui["theme"]
+        if isinstance(ui.get("reduce_motion"), bool):
+            out["ui"]["reduce_motion"] = ui["reduce_motion"]
+
+    from core.roles import migrate_roles
+
+    out["roles"] = migrate_roles(
+        {
+            **data,
+            "whisper_model": out["whisper_model"],
+            "engines": out["engines"],
+        }
+    )
 
     pill = data.get("pill")
     if isinstance(pill, dict) and isinstance(pill.get("show_label"), bool):
@@ -423,6 +442,19 @@ class Settings:
     @property
     def theme(self) -> str:
         return str(self._data["ui"]["theme"])
+
+    @property
+    def reduce_motion(self) -> bool:
+        return bool(self._data["ui"].get("reduce_motion", False))
+
+    @property
+    def roles(self) -> dict[str, str]:
+        raw = self._data.get("roles", {})
+        return {
+            "english": str(raw.get("english", "")),
+            "indian": str(raw.get("indian", "")),
+            "other": str(raw.get("other", "")),
+        }
 
     @property
     def pill_show_label(self) -> bool:
