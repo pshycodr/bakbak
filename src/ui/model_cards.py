@@ -20,7 +20,7 @@ from models.catalog import (
     is_model_installed,
     validate_models_dir,
 )
-from models.download_manager import (
+from models.download import (
     STATE_DOWNLOADING,
     STATE_FAILED,
     STATE_INSTALLED,

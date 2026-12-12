@@ -34,7 +34,7 @@ from models.catalog import (
     move_models,
     remove_model_files,
 )
-from models.download_manager import DownloadManager
+from models.download import DownloadManager
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
 from ui.languages_page import LanguagesPage

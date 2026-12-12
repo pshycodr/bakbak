@@ -19,7 +19,7 @@ from models.catalog import (
     is_model_installed,
     missing_download_bytes,
 )
-from models.download_manager import DownloadManager
+from models.download import DownloadManager
 from ui.model_cards import (
     EngineCard,
     EnglishEngineRow,

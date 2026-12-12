@@ -22,7 +22,7 @@ from models.catalog import (
     missing_download_bytes,
     missing_models,
 )
-from models.download_manager import STATE_FAILED, DownloadManager
+from models.download import STATE_FAILED, DownloadManager
 from ui.model_cards import EngineCard, EnglishEngineRow, ModelFolderRow
 from ui.theme import logo_pixmap
 from ui.widgets import AnimatedStackedWidget, SegmentedControl
