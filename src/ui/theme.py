@@ -97,6 +97,31 @@ _ICONS = {
         '<path d="M18 6 6 18"/>'
         '<path d="m6 6 12 12"/></svg>'
     ),
+    "download": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>'
+    ),
+    "cancel": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M7 7l10 10M17 7L7 17"/></svg>'
+    ),
+    "delete": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+    ),
+    "retry": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>'
+    ),
+    "arrow": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M9 5l7 7-7 7"/></svg>'
+    ),
 }
 
 
@@ -544,6 +569,111 @@ QScrollBar::handle:vertical {{
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
     height: 0px;
+}}
+
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 10px;
+    margin: 2px 4px 2px 4px;
+}}
+
+QScrollBar::handle:horizontal {{
+    background: {theme["line"]};
+    border-radius: 5px;
+    min-width: 30px;
+}}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+    width: 0px;
+}}
+
+QPushButton#IconButton, QPushButton#IconButtonFlat {{
+    min-width: 32px;
+    max-width: 32px;
+    min-height: 32px;
+    max-height: 32px;
+    border-radius: 16px;
+    padding: 0px;
+    color: {theme["text"]};
+}}
+
+QPushButton#IconButton {{
+    background-color: {theme["surface"]};
+    border: 1px solid {theme["line"]};
+}}
+
+QPushButton#IconButtonFlat {{
+    background-color: transparent;
+    border: 1px solid transparent;
+}}
+
+QPushButton#IconButton:hover, QPushButton#IconButtonFlat:hover {{
+    border: 1px solid {theme["accent"]};
+    color: {theme["accent"]};
+    background-color: {theme["surface2"]};
+}}
+
+QPushButton#IconButton:focus, QPushButton#IconButtonFlat:focus {{
+    border: 2px solid {theme["accent"]};
+    outline: none;
+}}
+
+QPushButton#IconButton:disabled, QPushButton#IconButtonFlat:disabled {{
+    color: {theme["muted"]};
+    background-color: transparent;
+}}
+
+QPushButton#SortHeader {{
+    background-color: transparent;
+    border: none;
+    color: {theme["muted"]};
+    font-size: 11px;
+    font-weight: 700;
+    text-align: left;
+    padding: 6px 4px;
+}}
+
+QPushButton#SortHeader:hover {{
+    color: {theme["accent"]};
+}}
+
+QLabel#TableHeader {{
+    color: {theme["muted"]};
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 4px;
+}}
+
+QFrame#TableRow {{
+    background-color: transparent;
+    border-top: 1px solid {theme["line"]};
+}}
+
+QFrame#TableRow:hover, QFrame#TableRow[selected="true"] {{
+    background-color: {theme["surface2"]};
+}}
+
+QWidget#Scrim {{
+    background-color: rgba(3, 11, 21, 0.35);
+}}
+
+QFrame#DetailsDrawer {{
+    background-color: {theme["bg"]};
+    border-left: 1px solid {theme["line"]};
+}}
+
+QFrame#DrawerHeader {{
+    background-color: {theme["surface"]};
+    border-bottom: 1px solid {theme["line"]};
+}}
+
+QLabel#StatusPill[state="ok"] {{
+    color: {theme["accent"]};
+}}
+
+QLabel#StatusPill[state="no"] {{
+    color: {theme["error"]};
+    border: 1px solid {theme["error"]};
 }}
 
 QMessageBox {{
