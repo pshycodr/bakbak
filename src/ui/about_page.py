@@ -1,18 +1,14 @@
-from importlib.metadata import PackageNotFoundError, version
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from constants.version import get_version
 from models.catalog import get_model_specs
 from ui.theme import get_theme, link_html, logo_pixmap
 from ui.widgets import SettingCard
 
 
 def _app_version() -> str:
-    try:
-        return version("bakbak")
-    except PackageNotFoundError:
-        return "0.1.0"
+    return get_version()
 
 
 class AboutPage(QWidget):

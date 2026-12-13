@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from PySide6.QtCore import QByteArray, Qt
 from PySide6.QtGui import QGuiApplication, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
@@ -125,8 +123,7 @@ _ICONS = {
 }
 
 
-def _assets_dir() -> Path:
-    return Path(__file__).resolve().parents[2] / "assets"
+from system.paths import assets_dir as _assets_dir
 
 
 def app_icon() -> QIcon:

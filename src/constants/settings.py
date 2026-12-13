@@ -8,11 +8,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QStandardPaths
-
 from constants import config
 from constants.validation import ConfigValidation, validate_config
 from models.catalog import any_model_installed
+from system.paths import user_config_dir, user_models_dir
 
 STYLING_OPTIONS = ("casual", "semi-casual", "semi-formal", "formal")
 STRUCTURE_OPTIONS = ("prose", "lists")
@@ -28,21 +27,11 @@ _ENV_OVERRIDES = {
 
 
 def default_config_path() -> Path:
-    base = Path(
-        QStandardPaths.writableLocation(
-            QStandardPaths.StandardLocation.AppConfigLocation
-        )
-    )
-    if base.name != "bakbak":
-        base = base / "bakbak"
-    return base / "config.json"
+    return user_config_dir() / "config.json"
 
 
 def default_models_dir() -> str:
-    env_home = os.environ.get("HF_HOME", "").strip()
-    if env_home:
-        return str(Path(env_home).expanduser().resolve())
-    return str((Path.home() / ".cache" / "huggingface").resolve())
+    return str(user_models_dir())
 
 
 def _default_paste_modifiers() -> tuple[str, ...]:

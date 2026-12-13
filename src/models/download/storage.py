@@ -5,6 +5,7 @@ from typing import Protocol
 from PySide6.QtCore import QStorageInfo
 
 from schemas.models import RegistryEntry
+from system.paths import cache_search_roots
 
 
 class StorageInfoLike(Protocol):
@@ -62,10 +63,7 @@ def resolve_model_dir(models_dir: Path, entry: RegistryEntry) -> Path | None:
     managed = model_install_dir(models_dir, entry)
     if _has_all_files(managed, entry):
         return managed
-    return detect_hf_cache(
-        entry,
-        [models_dir, Path(".cache/huggingface"), Path.home() / ".cache/huggingface"],
-    )
+    return detect_hf_cache(entry, cache_search_roots(models_dir))
 
 
 def check_disk_space(

@@ -13,8 +13,9 @@ from schemas.models import (
     RegistryFile,
     RegistrySource,
 )
+from system.paths import registry_path
 
-DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parent / "registry.json"
+DEFAULT_REGISTRY_PATH = registry_path()
 
 _VALID_CATEGORIES = {"transcription", "formatter", "component"}
 _VALID_STATUSES = {"verified", "experimental", "unavailable"}
