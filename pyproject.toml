@@ -9,7 +9,7 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "deepfilterlib>=0.5.6",
-    "evdev>=2.0.0",
+    "evdev>=2.0.0; sys_platform == 'linux'",
     "faster-whisper>=1.2.1",
     "huggingface-hub>=2.4.0",
     "llama-cpp-python>=0.3.38",
