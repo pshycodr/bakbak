@@ -321,6 +321,7 @@ class SettingsWindow(QMainWindow):
         scroll.viewport().setObjectName("PageScrollViewport")
         scroll.viewport().setAutoFillBackground(True)
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setWidget(page)
         return scroll

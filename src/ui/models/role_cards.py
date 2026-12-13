@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -13,18 +14,10 @@ from PySide6.QtWidgets import (
 from core.roles import RoleName, validate_role_assignment
 from schemas.models import RegistryEntry
 
-_ROLE_META: tuple[tuple[RoleName, str, str], ...] = (
-    (
-        "english",
-        "English dictation",
-        "Used for English speech (formatted with S1-mini).",
-    ),
-    (
-        "indian",
-        "Indian languages",
-        "Used for Hindi, Bengali, and other Indian languages.",
-    ),
-    ("other", "Other languages", "Optional model for non-English/non-Indian speech."),
+_ROLE_META: tuple[tuple[RoleName, str], ...] = (
+    ("english", "English"),
+    ("indian", "Indian languages"),
+    ("other", "Other languages"),
 )
 
 
@@ -34,50 +27,43 @@ class RoleCardsRow(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._combos: dict[RoleName, QComboBox] = {}
-        self._status_labels: dict[RoleName, QLabel] = {}
         self._updating = False
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
 
-        for role, title, desc in _ROLE_META:
+        for role, title in _ROLE_META:
             card = QFrame()
             card.setObjectName("Card")
+            card.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             col = QVBoxLayout(card)
-            col.setContentsMargins(14, 12, 14, 12)
+            col.setContentsMargins(12, 10, 12, 10)
             col.setSpacing(6)
 
-            heading = QLabel(title)
-            heading.setObjectName("SectionHeading")
-            col.addWidget(heading)
-
-            helper = QLabel(desc)
-            helper.setObjectName("Helper")
-            helper.setWordWrap(True)
-            col.addWidget(helper)
+            lbl = QLabel(title)
+            lbl.setObjectName("SettingHelper")
+            col.addWidget(lbl)
 
             combo = QComboBox()
             combo.setAccessibleName(f"{title} model")
+            combo.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            combo.setMinimumContentsLength(8)
             combo.currentIndexChanged.connect(self._make_handler(role))
             col.addWidget(combo)
             self._combos[role] = combo
 
-            status = QLabel("")
-            status.setObjectName("Helper")
-            col.addWidget(status)
-            self._status_labels[role] = status
-
             layout.addWidget(card, 1)
 
-    def _make_handler(self, role: RoleName):
+    def _make_handler(self, role: RoleName) -> Callable[[int], None]:
         return lambda _idx: self._on_combo_changed(role)
 
     def _on_combo_changed(self, role: RoleName) -> None:
         if self._updating:
             return
-        combo = self._combos[role]
-        model_id = str(combo.currentData() or "")
+        model_id = str(self._combos[role].currentData() or "")
         self.role_changed.emit(role, model_id)
 
     def sync(
@@ -89,34 +75,25 @@ class RoleCardsRow(QWidget):
     ) -> None:
         self._updating = True
         try:
-            for role, _title, _desc in _ROLE_META:
+            for role, _title in _ROLE_META:
                 combo = self._combos[role]
                 combo.clear()
                 if role == "other":
-                    combo.addItem("None (disabled)", "")
+                    combo.addItem("None", "")
                 current = roles.get(role, "")
                 for entry in entries:
+                    if entry.id not in installed_ids:
+                        continue
                     ok, _reason = validate_role_assignment(
                         role, entry, enabled_languages
                     )
                     if not ok:
                         continue
-                    mark = (
-                        "Installed" if entry.id in installed_ids else "Download needed"
-                    )
-                    combo.addItem(f"{entry.name} ({mark})", entry.id)
+                    combo.addItem(entry.name, entry.id)
                 idx = combo.findData(current)
                 if idx >= 0:
                     combo.setCurrentIndex(idx)
                 elif combo.count() > 0:
                     combo.setCurrentIndex(0)
-
-                selected_id = str(combo.currentData() or "")
-                if not selected_id:
-                    self._status_labels[role].setText("No model assigned")
-                elif selected_id in installed_ids:
-                    self._status_labels[role].setText("Ready")
-                else:
-                    self._status_labels[role].setText("Not downloaded yet")
         finally:
             self._updating = False

@@ -7,7 +7,7 @@ from ui.theme import get_theme
 
 
 class ProgressRing(QWidget):
-    def __init__(self, size: int = 28, parent: QWidget | None = None) -> None:
+    def __init__(self, size: int = 36, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setFixedSize(size, size)
         self._progress: float | None = None
@@ -55,19 +55,19 @@ class ProgressRing(QWidget):
         theme = get_theme(settings.theme)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        margin = 3.0
+        margin = 2.5
         rect = QRectF(
             margin,
             margin,
             self.width() - 2 * margin,
             self.height() - 2 * margin,
         )
-        track_pen = QPen(QColor(theme["muted"]))
+        track_pen = QPen(QColor(theme["line"]))
         track_pen.setWidthF(2.5)
         painter.setPen(track_pen)
         painter.drawEllipse(rect)
 
-        fg_pen = QPen(QColor(theme["accent"]))
+        fg_pen = QPen(QColor(theme["accent_fill"]))
         fg_pen.setWidthF(2.8)
         fg_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(fg_pen)
@@ -79,5 +79,5 @@ class ProgressRing(QWidget):
 
         if self._active:
             ms = self._elapsed.elapsed() if self._elapsed.isValid() else 0
-            start_deg = int((ms * 0.25) % 360)
+            start_deg = round((ms * 0.25) % 360)
             painter.drawArc(rect, (90 - start_deg) * 16, -90 * 16)

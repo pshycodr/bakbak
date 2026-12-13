@@ -7,10 +7,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from constants.settings import settings
 from models.download import AsyncDownloadManager
 from schemas.hardware import HardwareInfo
-from ui.models import ModelsPage
-from ui.theme import build_stylesheet, get_theme
+from ui.models import ModelRowWidget, ModelsPage
+from ui.models.helpers import format_ram_mb, format_size_mb
+from ui.settings_window import SettingsWindow
 
 
 class ModelsUiTests(unittest.TestCase):
@@ -31,59 +33,99 @@ class ModelsUiTests(unittest.TestCase):
                     "other": "",
                 },
                 "enabled_languages": ["en", "hi", "bn"],
-                "ui": {"reduce_motion": False},
             }
         )
-        page.resize(920, 680)
+        page.resize(724, 680)
         return mgr, page
 
-    def test_search_filter_sort_and_escape(self) -> None:
+    def test_section_grouping_hides_empty_and_unknown_shows_dash(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _mgr, page = self._make_page(Path(tmp))
+            page.show()
+            QApplication.processEvents()
+            self.assertEqual(format_ram_mb(None), "—")
+            self.assertEqual(format_size_mb(0), "—")
+            self.assertEqual(page._rows["parakeet-tdt-0.6b-v2"]._ram_lbl.text(), "—")
+            self.assertTrue(page._sec_available.isVisible())
+            self.assertTrue(page._sec_unavailable.isVisible())
+            self.assertTrue(page._sec_components.isVisible())
+            QTest.keyClicks(page.search_input, "nonexistent-xyz-model")
+            QApplication.processEvents()
+            self.assertFalse(page._sec_available.isVisible())
+            self.assertTrue(page._empty_lbl.isVisible())
+            page.close()
+
+    def test_search_matches_name_developer_and_language(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             _mgr, page = self._make_page(Path(tmp))
             page.show()
             QApplication.processEvents()
 
-            QTest.keyClicks(page.search_input, "parakeet")
-            QApplication.processEvents()
-            self.assertTrue(page._rows["parakeet-tdt-0.6b-v2"].isVisible())
-            self.assertFalse(page._rows["whisper-small.en"].isVisible())
-
-            QTest.keyClick(page.search_input, Qt.Key.Key_Escape)
-            QApplication.processEvents()
-            self.assertEqual(page.search_input.text(), "")
-            self.assertTrue(page._rows["whisper-small.en"].isVisible())
-
-            QTest.mouseClick(page._filter_btns["Indian"], Qt.MouseButton.LeftButton)
+            QTest.keyClicks(page.search_input, "Prahaladha")
             QApplication.processEvents()
             self.assertTrue(page._rows["hima-asr-onnx-int8"].isVisible())
             self.assertFalse(page._rows["parakeet-tdt-0.6b-v2"].isVisible())
 
-            QTest.mouseClick(page._filter_btns["All"], Qt.MouseButton.LeftButton)
+            QTest.keyClick(page.search_input, Qt.Key.Key_Escape)
             QApplication.processEvents()
+            self.assertEqual(page.search_input.text(), "")
+
+            QTest.keyClicks(page.search_input, "Parakeet Unified")
+            QApplication.processEvents()
+            self.assertTrue(page._rows["parakeet-unified-en-0.6b"].isVisible())
             page.close()
 
-    def test_arrow_navigation_and_expand_drawer(self) -> None:
+    def test_sort_by_disk_and_ram(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             _mgr, page = self._make_page(Path(tmp))
             page.show()
             QApplication.processEvents()
+            page._toggle_sort("disk")
+            QApplication.processEvents()
+            lay = page._sec_available._rows_lay
+            items = [lay.itemAt(i) for i in range(lay.count())]
+            rows = [it.widget() for it in items if it is not None]
+            sizes = [r.entry.total_bytes for r in rows if isinstance(r, ModelRowWidget)]
+            self.assertEqual(sizes, sorted(sizes))
 
-            row = page._rows["whisper-small.en"]
-            row.setFocus()
+            page._toggle_sort("disk")
             QApplication.processEvents()
-            self.assertFalse(row._drawer.isVisible())
-            QTest.keyClick(row, Qt.Key.Key_Return)
+            items_desc = [lay.itemAt(i) for i in range(lay.count())]
+            rows_desc = [it.widget() for it in items_desc if it is not None]
+            sizes_desc = [
+                r.entry.total_bytes for r in rows_desc if isinstance(r, ModelRowWidget)
+            ]
+            self.assertEqual(sizes_desc, sorted(sizes, reverse=True))
+
+            page._toggle_sort("ram")
             QApplication.processEvents()
-            self.assertTrue(row._drawer.isVisible())
-            QTest.keyClick(row, Qt.Key.Key_Down)
-            QApplication.processEvents()
-            self.assertNotEqual(page.focusWidget(), row)
+            self.assertEqual(page._sec_available._ram_btn.text(), "RAM ↑")
             page.close()
 
-    def test_download_cancel_retry_delete_and_role_swap(self) -> None:
+    def test_role_dropdown_filtering_and_use_for_sync(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            mgr, page = self._make_page(root)
+            _mgr, page = self._make_page(Path(tmp))
+            page.show()
+            QApplication.processEvents()
+            en_combo = page._role_cards._combos["english"]
+            ot_combo = page._role_cards._combos["other"]
+            en_ids = [en_combo.itemData(i) for i in range(en_combo.count())]
+            ot_ids = [ot_combo.itemData(i) for i in range(ot_combo.count())]
+            self.assertNotIn("parakeet-tdt-0.6b-v2", en_ids)
+            self.assertNotIn("whisper-small.en", ot_ids)
+
+            page._open_drawer("whisper-small.en")
+            QApplication.processEvents()
+            self.assertTrue(page.drawer.isVisible())
+            page._on_role_changed("english", "whisper-small")
+            self.assertEqual(page._roles["english"], "whisper-small")
+            page._close_drawer()
+            QApplication.processEvents()
+            page.close()
+
+    def test_all_row_states_and_drawer_focus_return(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr, page = self._make_page(Path(tmp))
             page.show()
             QApplication.processEvents()
 
@@ -92,78 +134,110 @@ class ModelsUiTests(unittest.TestCase):
                 patch.object(mgr, "enqueue") as mock_enq,
                 patch.object(mgr, "cancel_model") as mock_cancel,
             ):
-                QTest.mouseClick(row._primary_btn, Qt.MouseButton.LeftButton)
+                QTest.mouseClick(row._download_btn, Qt.MouseButton.LeftButton)
                 mock_enq.assert_called_once()
+                self.assertIsNone(page._open_id)
+
+                row.sync_state("queued")
+                self.assertEqual(row._pct_lbl.text(), "Queued")
+                self.assertTrue(page.has_active_timers())
 
                 row.sync_state("downloading")
-                self.assertEqual(row._primary_btn.text(), "Cancel")
-                QTest.mouseClick(row._primary_btn, Qt.MouseButton.LeftButton)
+                row.set_progress(42, 100, 1000.0, 5)
+                self.assertEqual(row._pct_lbl.text(), "42%")
+                QTest.mouseClick(row._cancel_btn, Qt.MouseButton.LeftButton)
                 mock_cancel.assert_called_once_with("whisper-tiny.en")
 
+                row.sync_state("verifying")
+                self.assertEqual(row._pct_lbl.text(), "Verifying")
+
                 row.sync_state("failed", error="Network error")
-                self.assertEqual(row._primary_btn.text(), "Retry")
-                QTest.mouseClick(row._primary_btn, Qt.MouseButton.LeftButton)
+                self.assertTrue(row._retry_btn.isVisible())
+                self.assertTrue(row._delete_btn.isVisible())
+                QTest.mouseClick(row._retry_btn, Qt.MouseButton.LeftButton)
                 self.assertEqual(mock_enq.call_count, 2)
 
-            row.sync_state("installed", protected=False)
+            row.sync_state("installed", in_use=True)
+            self.assertFalse(row._delete_btn.isEnabled())
+            self.assertTrue(row._in_use_badge.isVisible())
+
+            row.sync_state("installed", in_use=False)
             with patch.object(
                 QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
             ):
-                QTest.mouseClick(row._secondary_btn, Qt.MouseButton.LeftButton)
-            QApplication.processEvents()
+                QTest.mouseClick(row._delete_btn, Qt.MouseButton.LeftButton)
 
-            draft_changes: list[bool] = []
-            page.draft_changed.connect(lambda: draft_changes.append(True))
-            page._on_role_changed("english", "whisper-tiny.en")
-            self.assertEqual(page._roles["english"], "whisper-tiny.en")
-            self.assertTrue(draft_changes)
+            with patch.object(settings, "save"):
+                snap = settings.snapshot()
+                try:
+                    settings.update(ui={"reduce_motion": True})
+                    QTest.mouseClick(row.arrow_btn, Qt.MouseButton.LeftButton)
+                    QApplication.processEvents()
+                    self.assertTrue(page.drawer.isVisible())
+                    QTest.mouseClick(page.drawer.close_btn, Qt.MouseButton.LeftButton)
+                    QApplication.processEvents()
+                    self.assertFalse(page.drawer.isVisible())
+                    self.assertEqual(page.focusWidget(), row.arrow_btn)
+                finally:
+                    settings.apply_snapshot(snap)
             page.close()
 
-    def test_timers_stop_when_hidden_and_idle(self) -> None:
+    def test_timers_stop_when_hidden(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             _mgr, page = self._make_page(Path(tmp))
             page.show()
             QApplication.processEvents()
             self.assertFalse(page.has_active_timers())
-
-            row = page._rows["whisper-tiny.en"]
-            row.sync_state("queued")
+            page._rows["whisper-tiny.en"].sync_state("queued")
             QApplication.processEvents()
             self.assertTrue(page.has_active_timers())
-
             page.hide()
             QApplication.processEvents()
             self.assertFalse(page.has_active_timers())
 
-    def test_render_offscreen_screenshots_dark_and_light(self) -> None:
+    def test_real_settings_window_screenshots(self) -> None:
         out_dir = Path("reports/settings")
         out_dir.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory() as tmp:
-            _mgr, page = self._make_page(Path(tmp))
-            page._rows["whisper-tiny.en"].sync_state("downloading")
-            page._rows["whisper-tiny.en"].set_progress(
-                12_000_000, 74_000_000, 4_200_000.0, 14
-            )
-            page._rows["whisper-base.en"].sync_state(
-                "failed", error="Checksum mismatch"
-            )
-            page._rows["whisper-small.en"].sync_state("installed", protected=True)
+        win = SettingsWindow()
+        win._outer_stack.setCurrentIndex(0)
+        win._select_page(2)
+        win.resize(960, 680)
+        win.show()
+        QTest.qWait(220)
+        QApplication.processEvents()
 
-            from PySide6.QtWidgets import QVBoxLayout, QWidget
+        win.apply_theme("light")
+        QApplication.processEvents()
+        win.grab().save(str(out_dir / "models_light.png"))
 
-            host = QWidget()
-            host.setObjectName("SettingsRoot")
-            lay = QVBoxLayout(host)
-            lay.setContentsMargins(0, 0, 0, 0)
-            lay.addWidget(page)
+        win.apply_theme("dark")
+        QApplication.processEvents()
+        win.grab().save(str(out_dir / "models_dark.png"))
 
-            app = QApplication.instance()
-            assert isinstance(app, QApplication)
-            for mode in ("dark", "light"):
-                app.setStyleSheet(build_stylesheet(get_theme(mode)))
-                host.show()
+        row = win.models_page._rows["whisper-tiny.en"]
+        row.sync_state("downloading")
+        row.set_progress(48, 100, 3_500_000.0, 12)
+        from PySide6.QtWidgets import QScrollArea
+
+        vp = win.models_page.parentWidget()
+        scroll = vp.parentWidget() if vp is not None else None
+        if isinstance(scroll, QScrollArea):
+            scroll.ensureWidgetVisible(row)
+        QApplication.processEvents()
+        win.grab().save(str(out_dir / "models_downloading.png"))
+        if isinstance(scroll, QScrollArea):
+            scroll.verticalScrollBar().setValue(0)
+
+        with patch.object(settings, "save"):
+            snap = settings.snapshot()
+            try:
+                settings.update(ui={"reduce_motion": True})
+                win.models_page._open_drawer("hima-asr-onnx-int8")
                 QApplication.processEvents()
-                pix = host.grab()
-                self.assertFalse(pix.isNull())
-                pix.save(str(out_dir / f"models_page_{mode}.png"))
-                host.hide()
+                win.grab().save(str(out_dir / "models_panel_open.png"))
+                win.models_page._close_drawer()
+            finally:
+                settings.apply_snapshot(snap)
+
+        win.allow_close()
+        win.close()
