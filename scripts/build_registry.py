@@ -484,8 +484,8 @@ def _seed_specs() -> list[dict[str, Any]]:
                 ["offline"],
                 "NVIDIA Open Model License",
                 True,
-                None,
-                ram_source="unknown",
+                1444,
+                ram_source="measured",
                 live_preview=False,
                 max_audio_seconds=30,
                 include_files={
