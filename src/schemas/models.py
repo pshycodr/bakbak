@@ -4,7 +4,7 @@ from typing import Literal
 ModelCategory = Literal["transcription", "formatter", "component"]
 ModelStatus = Literal["verified", "experimental", "unavailable"]
 ModelMode = Literal["offline", "streaming"]
-RamSource = Literal["measured", "estimated"]
+RamSource = Literal["measured", "estimated", "unknown"]
 CommercialUse = Literal[True, False, "unknown"]
 
 
@@ -41,7 +41,7 @@ class RegistryEntry:
     license: str
     commercial_use: CommercialUse
     gated: bool
-    est_ram_mb: int
+    est_ram_mb: int | None
     ram_source: RamSource
     cpu_ok: bool
     gpu_required: bool
@@ -52,3 +52,7 @@ class RegistryEntry:
     unavailable_reason: str
     notes: str
     info_url: str
+    publisher: str = ""
+    original_repo: str = ""
+    runtime_label: str = ""
+    format_label: str = ""

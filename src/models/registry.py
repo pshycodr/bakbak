@@ -19,7 +19,7 @@ DEFAULT_REGISTRY_PATH = Path(__file__).resolve().parent / "registry.json"
 _VALID_CATEGORIES = {"transcription", "formatter", "component"}
 _VALID_STATUSES = {"verified", "experimental", "unavailable"}
 _VALID_MODES = {"offline", "streaming"}
-_VALID_RAM_SOURCES = {"measured", "estimated"}
+_VALID_RAM_SOURCES = {"measured", "estimated", "unknown"}
 
 
 def _require_dict(obj: object, ctx: str) -> dict[str, object]:
@@ -39,6 +39,22 @@ def _require_int(d: dict[str, object], key: str, ctx: str) -> int:
     val = d.get(key)
     if isinstance(val, bool) or not isinstance(val, int):
         raise TypeError(f"{ctx}.{key}: expected integer")
+    return val
+
+
+def _optional_int(d: dict[str, object], key: str, ctx: str) -> int | None:
+    val = d.get(key)
+    if val is None:
+        return None
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise TypeError(f"{ctx}.{key}: expected integer or null")
+    return val
+
+
+def _optional_str(d: dict[str, object], key: str, ctx: str) -> str:
+    val = d.get(key, "")
+    if not isinstance(val, str):
+        raise TypeError(f"{ctx}.{key}: expected string")
     return val
 
 
@@ -135,7 +151,7 @@ def _parse_entry(raw: object, idx: int) -> RegistryEntry:
         license=_require_str(d, "license", ctx),
         commercial_use=_parse_commercial(d.get("commercial_use"), ctx),
         gated=_require_bool(d, "gated", ctx),
-        est_ram_mb=_require_int(d, "est_ram_mb", ctx),
+        est_ram_mb=_optional_int(d, "est_ram_mb", ctx),
         ram_source=cast(RamSource, ram_source),
         cpu_ok=_require_bool(d, "cpu_ok", ctx),
         gpu_required=_require_bool(d, "gpu_required", ctx),
@@ -146,6 +162,10 @@ def _parse_entry(raw: object, idx: int) -> RegistryEntry:
         unavailable_reason=_require_str(d, "unavailable_reason", ctx),
         notes=_require_str(d, "notes", ctx),
         info_url=_require_str(d, "info_url", ctx),
+        publisher=_optional_str(d, "publisher", ctx),
+        original_repo=_optional_str(d, "original_repo", ctx),
+        runtime_label=_optional_str(d, "runtime_label", ctx),
+        format_label=_optional_str(d, "format_label", ctx),
     )
 
 

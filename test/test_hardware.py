@@ -7,7 +7,7 @@ from system.hardware import detect_hardware, fits_pc
 
 def _dummy_entry(
     *,
-    est_ram_mb: int = 500,
+    est_ram_mb: int | None = 500,
     gpu_required: bool = False,
     cpu_ok: bool = True,
     status: ModelStatus = "experimental",

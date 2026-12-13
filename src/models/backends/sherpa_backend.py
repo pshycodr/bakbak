@@ -27,7 +27,11 @@ def _find_dir(model_dir: Path, *names: str) -> str:
 def _create_recognizer(sherpa_onnx: Any, entry: RegistryEntry, model_dir: Path) -> Any:
     cls = sherpa_onnx.OfflineRecognizer
     fid = entry.id
-    if fid in ("parakeet-tdt-0.6b-v2", "parakeet-tdt-0.6b-v3"):
+    if fid in (
+        "parakeet-tdt-0.6b-v2",
+        "parakeet-tdt-0.6b-v3",
+        "parakeet-unified-en-0.6b",
+    ):
         return cls.from_transducer(
             encoder=_find_file(model_dir, "encoder*.onnx"),
             decoder=_find_file(model_dir, "decoder*.onnx"),

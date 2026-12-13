@@ -298,12 +298,18 @@ class ModelsPage(QWidget):
         if mode == "Size":
             return sorted(entries, key=lambda e: e.total_bytes)
         if mode == "RAM":
-            return sorted(entries, key=lambda e: e.est_ram_mb)
+            return sorted(
+                entries,
+                key=lambda e: e.est_ram_mb if e.est_ram_mb is not None else 10**9,
+            )
         if mode == "Name":
             return sorted(entries, key=lambda e: e.name.lower())
         return sorted(
             entries,
-            key=lambda e: (0 if e.status == "verified" else 1, e.est_ram_mb),
+            key=lambda e: (
+                0 if e.status == "verified" else 1,
+                e.est_ram_mb if e.est_ram_mb is not None else 10**9,
+            ),
         )
 
     def _apply_filters(self) -> None:

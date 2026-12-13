@@ -97,7 +97,11 @@
     "status": "verified",
     "unavailable_reason": "",
     "notes": "Gemma terms apply to redistribution. Uses chunked pseudo-streaming.",
-    "info_url": "https://huggingface.co/Prahaladha/hima-asr-ONNX"
+    "info_url": "https://huggingface.co/Prahaladha/hima-asr-ONNX",
+    "publisher": "Prahaladha",
+    "original_repo": "",
+    "runtime_label": "ONNX Runtime (vendored loader)",
+    "format_label": "int8"
   },
   {
     "id": "whisper-tiny.en",
@@ -146,8 +150,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 210,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -156,7 +160,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-tiny.en"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-tiny.en",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-tiny",
@@ -303,8 +311,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 220,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -313,7 +321,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-tiny"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-tiny",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-base.en",
@@ -362,8 +374,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 310,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -372,7 +384,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-base.en"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-base.en",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-base",
@@ -519,8 +535,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 320,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -529,7 +545,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-base"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-base",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-small.en",
@@ -588,7 +608,11 @@
     "status": "verified",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-small.en"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-small.en",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-small",
@@ -735,8 +759,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 580,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -745,7 +769,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-small"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-small",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-medium.en",
@@ -794,8 +822,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 1450,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -804,7 +832,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-medium.en"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-medium.en",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-medium",
@@ -951,8 +983,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 1500,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -961,7 +993,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-medium"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-medium",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-large-v3",
@@ -1113,8 +1149,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 2900,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1123,7 +1159,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-large-v3"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-large-v3",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "whisper-large-v3-turbo",
@@ -1275,8 +1315,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 1800,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1285,7 +1325,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2"
+    "info_url": "https://huggingface.co/deepdml/faster-whisper-large-v3-turbo-ct2",
+    "publisher": "deepdml",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "fp16"
   },
   {
     "id": "parakeet-tdt-0.6b-v2",
@@ -1334,8 +1378,8 @@
     "license": "CC-BY-4.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 900,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1344,7 +1388,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+    "publisher": "csukuangfj",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "parakeet-tdt-0.6b-v3",
@@ -1422,8 +1470,8 @@
     "license": "CC-BY-4.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 900,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1432,7 +1480,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+    "publisher": "csukuangfj",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "parakeet-tdt_ctc-110m",
@@ -1471,8 +1523,8 @@
     "license": "CC-BY-4.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 550,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -1481,7 +1533,74 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000"
+    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000",
+    "publisher": "csukuangfj",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "fp32"
+  },
+  {
+    "id": "parakeet-unified-en-0.6b",
+    "name": "Parakeet Unified EN 0.6B",
+    "vendor": "NVIDIA",
+    "family": "Parakeet",
+    "category": "transcription",
+    "description": "English-only offline NeMo transducer (k2-fsa sherpa-onnx int8).",
+    "source": {
+      "host": "huggingface",
+      "repo": "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+      "revision": "8c3a10fb13408c7a7054f6898958bf1c64a8d6c7"
+    },
+    "files": [
+      {
+        "path": "decoder.int8.onnx",
+        "size": 7257753,
+        "sha256": "a5e223392c90e75f8144cdb5eb95af7625db389e39edef2bd1a9c872b3298fe6"
+      },
+      {
+        "path": "encoder.int8.onnx",
+        "size": 654040552,
+        "sha256": "6716910b7a0833997fec7a410494c995d70124001a0e9b66d6370d6aced577e0"
+      },
+      {
+        "path": "joiner.int8.onnx",
+        "size": 1735860,
+        "sha256": "869f43f7d24595c55581ad3bf249a935fb8a71389fbdaa7504b9f46f93140f8a"
+      },
+      {
+        "path": "tokens.txt",
+        "size": 8952,
+        "sha256": ""
+      }
+    ],
+    "total_bytes": 663043117,
+    "backend": "sherpa",
+    "precision": "int8",
+    "params_m": 600.0,
+    "languages": [
+      "en"
+    ],
+    "modes": [
+      "offline"
+    ],
+    "license": "NVIDIA Open Model License",
+    "commercial_use": true,
+    "gated": false,
+    "est_ram_mb": null,
+    "ram_source": "unknown",
+    "cpu_ok": true,
+    "gpu_required": false,
+    "live_preview": false,
+    "max_audio_seconds": 30,
+    "needs_language_hint": false,
+    "status": "experimental",
+    "unavailable_reason": "",
+    "notes": "",
+    "info_url": "https://huggingface.co/csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+    "publisher": "csukuangfj2 (k2-fsa sherpa-onnx release)",
+    "original_repo": "nvidia/parakeet-unified-en-0.6b",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "ONNX int8, 4 CPU threads"
   },
   {
     "id": "canary-1b-v2",
@@ -1554,8 +1673,8 @@
     "license": "CC-BY-4.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 1600,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1564,7 +1683,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/istupakov/canary-1b-v2-onnx"
+    "info_url": "https://huggingface.co/istupakov/canary-1b-v2-onnx",
+    "publisher": "istupakov",
+    "original_repo": "",
+    "runtime_label": "onnx-asr",
+    "format_label": "int8"
   },
   {
     "id": "canary-180m-flash",
@@ -1611,8 +1734,8 @@
     "license": "CC-BY-4.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 450,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1621,7 +1744,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8"
+    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8",
+    "publisher": "csukuangfj",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "sensevoice-small",
@@ -1664,8 +1791,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 450,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": true,
@@ -1674,7 +1801,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "Emits emotion/event tags; stripped automatically.",
-    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09",
+    "publisher": "csukuangfj",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "qwen3-asr-0.6b",
@@ -1767,8 +1898,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 1200,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1777,7 +1908,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25"
+    "info_url": "https://huggingface.co/csukuangfj2/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25",
+    "publisher": "csukuangfj2",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "fun-asr-nano",
@@ -1838,8 +1973,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 1200,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1848,7 +1983,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-funasr-nano-int8-2025-12-30"
+    "info_url": "https://huggingface.co/csukuangfj/sherpa-onnx-funasr-nano-int8-2025-12-30",
+    "publisher": "csukuangfj",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "cohere-transcribe-03-2026",
@@ -1910,8 +2049,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 2400,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -1920,7 +2059,11 @@
     "status": "experimental",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01"
+    "info_url": "https://huggingface.co/csukuangfj2/sherpa-onnx-cohere-transcribe-14-lang-int8-2026-04-01",
+    "publisher": "csukuangfj2",
+    "original_repo": "",
+    "runtime_label": "sherpa-onnx",
+    "format_label": "int8"
   },
   {
     "id": "canary-qwen-2.5b",
@@ -1948,8 +2091,8 @@
     "license": "CC-BY-4.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 6000,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": false,
     "gpu_required": true,
     "live_preview": false,
@@ -1958,7 +2101,11 @@
     "status": "unavailable",
     "unavailable_reason": "Requires NeMo SALM runtime and NVIDIA GPU; no torch-free CPU route.",
     "notes": "",
-    "info_url": "https://huggingface.co/nvidia/canary-qwen-2.5b"
+    "info_url": "https://huggingface.co/nvidia/canary-qwen-2.5b",
+    "publisher": "nvidia",
+    "original_repo": "",
+    "runtime_label": "Needs a GPU",
+    "format_label": "bf16"
   },
   {
     "id": "voxtral-mini-3b-2507",
@@ -1993,8 +2140,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 9500,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": false,
     "gpu_required": true,
     "live_preview": false,
@@ -2003,7 +2150,11 @@
     "status": "unavailable",
     "unavailable_reason": "Requires ~9.5 GB GPU memory; no verified torch-free CPU route.",
     "notes": "",
-    "info_url": "https://huggingface.co/mistralai/Voxtral-Mini-3B-2507"
+    "info_url": "https://huggingface.co/mistralai/Voxtral-Mini-3B-2507",
+    "publisher": "mistralai",
+    "original_repo": "",
+    "runtime_label": "Needs a GPU",
+    "format_label": "bf16"
   },
   {
     "id": "language-detector",
@@ -2150,8 +2301,8 @@
     "license": "MIT",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 250,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -2160,7 +2311,11 @@
     "status": "verified",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/Systran/faster-whisper-base"
+    "info_url": "https://huggingface.co/Systran/faster-whisper-base",
+    "publisher": "Systran",
+    "original_repo": "",
+    "runtime_label": "faster-whisper",
+    "format_label": "int8"
   },
   {
     "id": "clear-studio",
@@ -2192,8 +2347,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 60,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -2202,7 +2357,11 @@
     "status": "verified",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/desert-ant-labs/clear"
+    "info_url": "https://huggingface.co/desert-ant-labs/clear",
+    "publisher": "desert-ant-labs",
+    "original_repo": "",
+    "runtime_label": "ONNX Runtime",
+    "format_label": "fp32"
   },
   {
     "id": "clear-natural",
@@ -2234,8 +2393,8 @@
     "license": "Apache-2.0",
     "commercial_use": true,
     "gated": false,
-    "est_ram_mb": 60,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -2244,7 +2403,11 @@
     "status": "verified",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/desert-ant-labs/clear"
+    "info_url": "https://huggingface.co/desert-ant-labs/clear",
+    "publisher": "desert-ant-labs",
+    "original_repo": "",
+    "runtime_label": "ONNX Runtime",
+    "format_label": "fp32"
   },
   {
     "id": "s1-mini",
@@ -2278,8 +2441,8 @@
     "license": "Custom / Superwhisper",
     "commercial_use": "unknown",
     "gated": false,
-    "est_ram_mb": 900,
-    "ram_source": "estimated",
+    "est_ram_mb": null,
+    "ram_source": "unknown",
     "cpu_ok": true,
     "gpu_required": false,
     "live_preview": false,
@@ -2288,6 +2451,10 @@
     "status": "verified",
     "unavailable_reason": "",
     "notes": "",
-    "info_url": "https://huggingface.co/superwhisper/s1-mini-GGUF"
+    "info_url": "https://huggingface.co/superwhisper/s1-mini-GGUF",
+    "publisher": "superwhisper",
+    "original_repo": "",
+    "runtime_label": "llama-cpp-python",
+    "format_label": "q4_k_m"
   }
 ]

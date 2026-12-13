@@ -100,7 +100,7 @@ def fits_pc(entry: RegistryEntry, hw: HardwareInfo) -> tuple[bool, str | None]:
     if not entry.cpu_ok and not hw.has_nvidia_gpu:
         return False, "Requires GPU acceleration"
     max_ram_mb = int(hw.total_ram_mb * 0.75)
-    if entry.est_ram_mb > max_ram_mb:
+    if entry.est_ram_mb is not None and entry.est_ram_mb > max_ram_mb:
         return (
             False,
             f"Needs ~{entry.est_ram_mb} MB RAM (system has {hw.total_ram_mb} MB)",

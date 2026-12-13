@@ -195,8 +195,8 @@ def _spec(
     modes: list[str],
     license_name: str,
     commercial_use: bool | str,
-    est_ram_mb: int,
-    ram_source: str = "estimated",
+    est_ram_mb: int | None,
+    ram_source: str = "unknown",
     cpu_ok: bool = True,
     gpu_required: bool = False,
     live_preview: bool = False,
@@ -209,6 +209,10 @@ def _spec(
     pinned_rev: str | None = None,
     include_files: set[str] | None = None,
     skip_files: bool = False,
+    publisher: str = "",
+    original_repo: str = "",
+    runtime_label: str = "",
+    format_label: str = "",
 ) -> dict[str, Any]:
     return {
         "id": model_id,
@@ -239,6 +243,10 @@ def _spec(
         "unavailable_reason": unavailable_reason,
         "notes": notes,
         "info_url": info_url or f"https://huggingface.co/{repo}",
+        "publisher": publisher,
+        "original_repo": original_repo,
+        "runtime_label": runtime_label,
+        "format_label": format_label,
     }
 
 
@@ -460,6 +468,36 @@ def _seed_specs() -> list[dict[str, Any]]:
                 550,
                 live_preview=True,
                 max_audio_seconds=30,
+            ),
+            _spec(
+                "parakeet-unified-en-0.6b",
+                "Parakeet Unified EN 0.6B",
+                "NVIDIA",
+                "Parakeet",
+                "transcription",
+                "English-only offline NeMo transducer (k2-fsa sherpa-onnx int8).",
+                "csukuangfj2/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming",
+                "sherpa",
+                "int8",
+                600.0,
+                ["en"],
+                ["offline"],
+                "NVIDIA Open Model License",
+                True,
+                None,
+                ram_source="unknown",
+                live_preview=False,
+                max_audio_seconds=30,
+                include_files={
+                    "encoder.int8.onnx",
+                    "decoder.int8.onnx",
+                    "joiner.int8.onnx",
+                    "tokens.txt",
+                },
+                publisher="csukuangfj2 (k2-fsa sherpa-onnx release)",
+                original_repo="nvidia/parakeet-unified-en-0.6b",
+                runtime_label="sherpa-onnx",
+                format_label="ONNX int8, 4 CPU threads",
             ),
             _spec(
                 "canary-1b-v2",
@@ -777,6 +815,21 @@ def _resolve_spec(api: HfApi, spec: dict[str, Any]) -> dict[str, Any]:
             if missing:
                 raise RuntimeError(f"{repo} missing expected files: {sorted(missing)}")
 
+    ram_source = spec["ram_source"]
+    est_ram_mb = spec["est_ram_mb"] if ram_source == "measured" else None
+    backend = spec["backend"]
+    default_runtime = {
+        "whisper": "faster-whisper",
+        "detector": "faster-whisper",
+        "hima": "ONNX Runtime (vendored loader)",
+        "sherpa": "sherpa-onnx",
+        "onnx_asr": "onnx-asr",
+        "clear": "ONNX Runtime",
+        "s1_mini": "llama-cpp-python",
+        "none": "Needs a GPU",
+    }.get(backend, backend)
+    default_pub = repo.split("/")[0] if "/" in repo else spec["vendor"]
+
     return {
         "id": spec["id"],
         "name": spec["name"],
@@ -791,7 +844,7 @@ def _resolve_spec(api: HfApi, spec: dict[str, Any]) -> dict[str, Any]:
         },
         "files": sorted(files, key=lambda f: f["path"]),
         "total_bytes": sum(f["size"] for f in files),
-        "backend": spec["backend"],
+        "backend": backend,
         "precision": spec["precision"],
         "params_m": spec["params_m"],
         "languages": spec["languages"],
@@ -799,8 +852,8 @@ def _resolve_spec(api: HfApi, spec: dict[str, Any]) -> dict[str, Any]:
         "license": spec["license"],
         "commercial_use": spec["commercial_use"],
         "gated": gated,
-        "est_ram_mb": spec["est_ram_mb"],
-        "ram_source": spec["ram_source"],
+        "est_ram_mb": est_ram_mb,
+        "ram_source": ram_source if est_ram_mb is not None else "unknown",
         "cpu_ok": spec["cpu_ok"],
         "gpu_required": spec["gpu_required"],
         "live_preview": spec["live_preview"],
@@ -810,6 +863,10 @@ def _resolve_spec(api: HfApi, spec: dict[str, Any]) -> dict[str, Any]:
         "unavailable_reason": spec["unavailable_reason"],
         "notes": spec["notes"],
         "info_url": spec["info_url"],
+        "publisher": spec["publisher"] or default_pub,
+        "original_repo": spec["original_repo"],
+        "runtime_label": spec["runtime_label"] or default_runtime,
+        "format_label": spec["format_label"] or spec["precision"],
     }
 
 

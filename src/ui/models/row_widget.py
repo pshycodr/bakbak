@@ -82,7 +82,12 @@ class ModelRowWidget(QFrame):
         langs = ", ".join(entry.languages[:6])
         if len(entry.languages) > 6:
             langs += f" (+{len(entry.languages) - 6})"
-        meta_text = f"{_fmt_bytes(entry.total_bytes)} | ~{entry.est_ram_mb} MB RAM | {langs or 'component'}"
+        ram_text = (
+            f"~{entry.est_ram_mb} MB RAM" if entry.est_ram_mb is not None else "— RAM"
+        )
+        meta_text = (
+            f"{_fmt_bytes(entry.total_bytes)} | {ram_text} | {langs or 'component'}"
+        )
         self._meta_lbl = QLabel(meta_text)
         self._meta_lbl.setObjectName("Helper")
         info_col.addWidget(self._meta_lbl)

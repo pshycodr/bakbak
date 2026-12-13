@@ -24,6 +24,7 @@ class RegistryTests(unittest.TestCase):
             "parakeet-tdt-0.6b-v2",
             "parakeet-tdt-0.6b-v3",
             "parakeet-tdt_ctc-110m",
+            "parakeet-unified-en-0.6b",
             "canary-1b-v2",
             "canary-180m-flash",
             "sensevoice-small",
