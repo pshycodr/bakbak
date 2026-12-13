@@ -107,3 +107,15 @@ class BackendSmokeTests(unittest.TestCase):
         backend = SherpaBackend(entry)
         self.assertTrue(backend.supports("en"))
         self.assertFalse(backend.supports("hi"))
+
+    def test_runner_accepts_temperature_and_exposes_live_preview(self) -> None:
+        by_id = index_registry(load_registry())
+        entry = by_id["parakeet-unified-en-0.6b"]
+        runner = BackendRunner(SherpaBackend(entry), entry)
+        self.assertFalse(runner.live_preview)
+        self.assertEqual(
+            runner.transcribe_array(
+                np.empty(0, dtype=np.float32), "en", temperature=0.0
+            ),
+            "",
+        )

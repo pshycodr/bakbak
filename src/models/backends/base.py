@@ -50,12 +50,24 @@ class BackendRunner:
     def release(self) -> None:
         self._backend.release()
 
+    def unload(self) -> None:
+        self.release()
+
+    @property
+    def live_preview(self) -> bool:
+        return self._entry.live_preview
+
     def supports(self, language: str) -> bool:
         return self._backend.supports(language)
 
     def transcribe_array(
-        self, audio_16k: NDArray[np.float32], language: str | None = None
+        self,
+        audio_16k: NDArray[np.float32],
+        language: str | None = None,
+        *,
+        temperature: float | tuple[float, ...] | None = None,
     ) -> str:
+        del temperature
         if (
             self._entry.needs_language_hint
             and language not in (None, "", "auto")
