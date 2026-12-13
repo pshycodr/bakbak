@@ -60,7 +60,12 @@ def resolve_model_for_language(
     ]
     if not candidates:
         raise NoModelInstalledError(norm)
-    candidates.sort(key=lambda e: (0 if e.status == "verified" else 1, e.est_ram_mb))
+    candidates.sort(
+        key=lambda e: (
+            0 if e.status == "verified" else 1,
+            e.est_ram_mb if e.est_ram_mb is not None else 10**9,
+        )
+    )
     return candidates[0]
 
 
@@ -85,6 +90,10 @@ def validate_role_assignment(
         return False, f"{entry.name} is not a transcription model."
     if entry.status == "unavailable":
         return False, entry.unavailable_reason or f"{entry.name} is unavailable."
+    if role == "other" and (
+        len(entry.languages) <= 1 or entry.id == "hima-asr-onnx-int8"
+    ):
+        return False, f"{entry.name} is not a general multilingual model."
     needed = languages_for_role(role, enabled_languages)
     if role == "english" and not needed:
         needed = ["en"]

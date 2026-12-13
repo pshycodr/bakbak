@@ -99,6 +99,15 @@ class RolesAndRoutingTests(unittest.TestCase):
         self.assertTrue(ok2)
         self.assertIsNone(err2)
 
+        ok3, _ = validate_role_assignment(
+            "other", by_id["whisper-small.en"], ["en", "hi", "bn"]
+        )
+        self.assertFalse(ok3)
+        ok4, _ = validate_role_assignment(
+            "other", by_id["whisper-base"], ["en", "hi", "bn"]
+        )
+        self.assertTrue(ok4)
+
     def test_migrate_old_config_and_settings_persistence(self) -> None:
         roles = migrate_roles(
             {
