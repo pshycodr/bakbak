@@ -33,6 +33,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "basedpyright>=1.40.2",
+    "nuitka>=4.4.3",
     "pre-commit>=4.7.0",
     "ruff>=0.17.6",
 ]
