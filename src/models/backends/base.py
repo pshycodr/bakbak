@@ -60,6 +60,13 @@ class BackendRunner:
     def supports(self, language: str) -> bool:
         return self._backend.supports(language)
 
+    def transcribe(self, path: str, language: str | None = None) -> str:
+        from faster_whisper import decode_audio
+
+        audio = decode_audio(path, sampling_rate=16_000, split_stereo=False)
+        assert isinstance(audio, np.ndarray)
+        return self.transcribe_array(audio, language)
+
     def transcribe_array(
         self,
         audio_16k: NDArray[np.float32],
