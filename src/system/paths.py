@@ -34,6 +34,9 @@ def registry_path() -> Path:
     local = Path(__file__).resolve().parents[1] / "models" / "registry.json"
     if local.exists():
         return local
+    bundled = resource_path("models", "registry.json")
+    if bundled.exists():
+        return bundled
     return resource_path("src", "models", "registry.json")
 
 
