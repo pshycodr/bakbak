@@ -1,9 +1,17 @@
 import sys
 
+from constants.version import get_version
 from core.pipeline import build_pipeline
 
 
 def main() -> None:
+    if sys.argv[1:] == ["--version"]:
+        print(f"bakbak {get_version()}")
+        sys.exit(0)
+    if sys.argv[1:] == ["--self-test"]:
+        from system.self_test import run_self_test
+
+        sys.exit(run_self_test())
     if len(sys.argv) == 1:
         from app import run_live
 
@@ -16,7 +24,10 @@ def main() -> None:
         result = build_pipeline().run(*sys.argv[1:])
         print(result.language, result.text, sep="\n")
     else:
-        sys.exit("usage: bakbak [--settings] | python main.py audio_file [language]")
+        sys.exit(
+            "usage: bakbak [--settings | --version | --self-test] | "
+            "python main.py audio_file [language]"
+        )
 
 
 if __name__ == "__main__":
