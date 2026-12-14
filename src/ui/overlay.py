@@ -1,3 +1,5 @@
+import sys
+
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
@@ -48,17 +50,20 @@ _HOLD_NO_SPEECH_MS = 800
 class Bubble(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowFlags(
+        flags = (
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
             | Qt.WindowType.Tool
-            | Qt.WindowType.X11BypassWindowManagerHint
             | Qt.WindowType.WindowDoesNotAcceptFocus
             | Qt.WindowType.WindowTransparentForInput
         )
+        if sys.platform.startswith("linux"):
+            flags |= Qt.WindowType.X11BypassWindowManagerHint
+        self.setWindowFlags(flags)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setAttribute(Qt.WidgetAttribute.WA_X11DoNotAcceptFocus)
+        if sys.platform.startswith("linux"):
+            self.setAttribute(Qt.WidgetAttribute.WA_X11DoNotAcceptFocus)
         self.setFixedSize(BUBBLE_WIDTH, BUBBLE_HEIGHT)
 
         self.pill = PillWidget(

@@ -1,13 +1,22 @@
 import glob
-import grp
 import os
-import pwd
 import selectors
+import sys
 import threading
 import time
+from typing import Any
 
-import evdev
-from evdev import ecodes
+if sys.platform.startswith("linux"):
+    import grp
+    import pwd
+
+    import evdev
+    from evdev import ecodes
+else:
+    grp = None
+    pwd = None
+    evdev = None
+    ecodes = None
 from PySide6.QtCore import QThread, Signal
 
 from constants.settings import settings
@@ -24,6 +33,8 @@ _GROUPS = {
 
 
 def parse_chord(spec: str) -> list[frozenset[int]]:
+    if ecodes is None:
+        return []
     groups: list[frozenset[int]] = []
     for part in spec.lower().replace(" ", "").split("+"):
         names = _GROUPS.get(part, ("KEY_" + part.upper(),))
@@ -35,6 +46,8 @@ def parse_chord(spec: str) -> list[frozenset[int]]:
 
 
 def _group_status() -> str:
+    if grp is None or pwd is None:
+        return "evdev input groups are Linux-only"
     try:
         info = grp.getgrnam("input")
     except KeyError:
@@ -66,24 +79,28 @@ class HotkeyListener(QThread):
         self._settings_groups = parse_chord(settings_spec or settings.settings_hotkey)
         self._stop_event = threading.Event()
         self._selector = selectors.DefaultSelector()
-        self._devices: dict[str, evdev.InputDevice] = {}
+        self._devices: dict[str, Any] = {}
         self._held: set[int] = set()
         self._active = False
         self._settings_active = False
         self._report: list[str] = []
 
     @staticmethod
-    def _is_keyboard(device: evdev.InputDevice) -> bool:
+    def _is_keyboard(device: Any) -> bool:
+        assert ecodes is not None
         keys = device.capabilities().get(ecodes.EV_KEY, [])
         return ecodes.KEY_A in keys or ecodes.KEY_SPACE in keys
 
     @staticmethod
     def _candidate_paths() -> list[str]:
+        assert evdev is not None
         paths = set(evdev.list_devices())
         paths.update(glob.glob("/dev/input/event*"))
         return sorted(paths)
 
     def _scan(self) -> tuple[int, bool]:
+        if evdev is None:
+            raise RuntimeError("Linux evdev hotkey listener is unavailable on this OS")
         found, denied = 0, False
         report: list[str] = []
         paths = self._candidate_paths()
@@ -159,7 +176,8 @@ class HotkeyListener(QThread):
         elif not settings_active and self._settings_active:
             self._settings_active = False
 
-    def _on_key_event(self, event: evdev.InputEvent) -> None:
+    def _on_key_event(self, event: Any) -> None:
+        assert ecodes is not None
         if event.type != ecodes.EV_KEY or event.value == 2:
             return
         if event.value == 1:
@@ -185,7 +203,7 @@ class HotkeyListener(QThread):
             while not self._stop_event.is_set():
                 for key, _ in self._selector.select(timeout=0.2):
                     dev = key.fileobj
-                    assert isinstance(dev, evdev.InputDevice)
+                    assert evdev is not None and isinstance(dev, evdev.InputDevice)
                     try:
                         for event in dev.read():
                             self._on_key_event(event)
