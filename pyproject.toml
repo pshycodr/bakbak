@@ -1,7 +1,7 @@
 [project]
 name = "bakbak"
 version = "0.1.0"
-description = "Add your description here"
+description = "Offline push-to-talk voice dictation"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
