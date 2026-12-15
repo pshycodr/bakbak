@@ -26,6 +26,21 @@ PACKAGE_DATA = (
 EXCLUDED_IMPORTS = (
     "torch",
     "transformers",
+    "PySide6.QtPdf",
+    "PySide6.QtPrintSupport",
+    "PySide6.QtWebEngineCore",
+    "PySide6.QtWebEngineWidgets",
+)
+
+EXCLUDED_QT_PLUGINS = (
+    "printsupport",
+    "egldeviceintegrations",
+    "qpdf",
+    "qeglfs",
+    "qlinuxfb",
+    "qminimalegl",
+    "qvkkhrdisplay",
+    "qvnc",
 )
 
 
@@ -54,6 +69,7 @@ def build_nuitka_args(
         "--assume-yes-for-downloads",
         "--enable-plugin=pyside6",
         "--include-qt-plugins=platforms,imageformats,iconengines",
+        f"--noinclude-qt-plugins={','.join(EXCLUDED_QT_PLUGINS)}",
         f"--include-data-dir={assets_src}=assets",
         f"--include-data-files={registry_src}=models/registry.json",
         f"--include-data-files={version_file}=constants/VERSION",
