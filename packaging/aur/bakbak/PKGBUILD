@@ -1,0 +1,55 @@
+# Placeholder upstream URL until repository is public
+pkgname=bakbak
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Offline push-to-talk voice dictation"
+arch=('x86_64')
+url="https://github.com/pshycodr/bakbak"
+license=('GPL-3.0-or-later')
+depends=(
+  'python'
+  'pyside6'
+  'portaudio'
+  'libsndfile'
+  'wl-clipboard'
+  'xclip'
+  'wtype'
+  'xdotool'
+  'python-numpy'
+  'python-scipy'
+  'python-pydantic'
+  'python-yaml'
+  'python-huggingface-hub'
+  'python-sounddevice'
+  'python-soundfile'
+  'python-evdev'
+  'python-av'
+  'python-onnxruntime-cpu'
+  'python-tokenizers'
+  'python-ctranslate2'
+  'python-faster-whisper'
+  'python-llama-cpp'
+  'python-sherpa-onnx'
+  'python-onnx-asr'
+  'python-deepfilterlib'
+)
+makedepends=('python-build' 'python-installer' 'python-wheel' 'python-uv-build')
+install=bakbak.install
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 packaging/linux/bakbak.desktop "$pkgdir/usr/share/applications/bakbak.desktop"
+  for size in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "assets/icons/logo-${size}.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/bakbak.png"
+  done
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
