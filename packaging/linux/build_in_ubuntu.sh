@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends \
+  ca-certificates curl git build-essential cmake patchelf ccache pkg-config \
+  portaudio19-dev libsndfile1-dev libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 \
+  libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 \
+  libdbus-1-3 libfontconfig1 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
+  file desktop-file-utils zstd xz-utils
+
+export PATH="/root/.local/bin:/root/.cargo/bin:$PATH"
+if ! command -v uv >/dev/null 2>&1; then
+  curl -LsSf https://astral.sh/uv/install.sh | sh
+fi
+if ! command -v cargo >/dev/null 2>&1; then
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+fi
+
+rm -rf /work
+mkdir -p /work
+tar -C /src --exclude=./.venv --exclude=./dist --exclude=./build --exclude=./.cache --exclude=./audio --exclude=./reports --exclude=./.git -cf - . | tar -C /work -xf -
+cd /work
+
+uv sync --frozen --no-dev
+uv pip install "nuitka>=4.4.3"
+CMAKE_ARGS="-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON" \
+  FORCE_CMAKE=1 \
+  uv pip install --no-cache --reinstall-package llama-cpp-python --no-binary llama-cpp-python "llama-cpp-python==0.3.38"
+
+uv run --no-sync python -c "import llama_cpp; print('LLAMA_SYS:', llama_cpp.llama_print_system_info().decode())"
+
+uv run --no-sync python scripts/build_nuitka.py --output-dir=/tmp/nuitka
+
+VERSION="$(cat /tmp/nuitka/VERSION)"
+DIST_DIR="/tmp/nuitka/main.dist"
+
+QT_QPA_PLATFORM=offscreen "$DIST_DIR/bakbak" --version
+QT_QPA_PLATFORM=offscreen "$DIST_DIR/bakbak" --self-test
+
+mkdir -p /out
+rm -rf /out/main.dist
+cp -a "$DIST_DIR" /out/main.dist
+
+bash /work/packaging/linux/package_from_dist.sh /out/main.dist /work /out

@@ -1,0 +1,87 @@
+name: "bakbak"
+arch: "amd64"
+platform: "linux"
+version: "${BAKBAK_VERSION}"
+section: "utils"
+priority: "optional"
+maintainer: "Anish Roy <hello@anishroy.dev>"
+description: "Offline push-to-talk voice dictation"
+homepage: "https://github.com/pshycodr/bakbak"
+license: "GPL-3.0-or-later"
+
+overrides:
+  deb:
+    depends:
+      - libportaudio2
+      - libsndfile1
+      - libgomp1
+      - libgssapi-krb5-2
+      - wl-clipboard
+      - xclip
+      - wtype
+      - xdotool
+      - libgl1
+      - libegl1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libxcb-cursor0
+      - libxcb-icccm4
+      - libxcb-keysyms1
+      - libxcb-shape0
+      - libxcb-xinerama0
+      - libdbus-1-3
+      - libfontconfig1
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+  rpm:
+    depends:
+      - portaudio
+      - libsndfile
+      - libgomp
+      - krb5-libs
+      - wl-clipboard
+      - xclip
+      - wtype
+      - xdotool
+      - mesa-libGL
+      - mesa-libEGL
+      - libxkbcommon
+      - libxkbcommon-x11
+      - xcb-util-cursor
+      - xcb-util-wm
+      - xcb-util-keysyms
+      - libxcb
+      - dbus-libs
+      - fontconfig
+      - libwayland-client
+      - libwayland-cursor
+      - libwayland-egl
+
+contents:
+  - src: "${BAKBAK_DIST_DIR}/**"
+    dst: "/opt/bakbak"
+  - src: "/opt/bakbak/bakbak"
+    dst: "/usr/bin/bakbak"
+    type: symlink
+  - src: "${BAKBAK_SRC_DIR}/packaging/linux/bakbak.desktop"
+    dst: "/usr/share/applications/bakbak.desktop"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-16.png"
+    dst: "/usr/share/icons/hicolor/16x16/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-24.png"
+    dst: "/usr/share/icons/hicolor/24x24/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-32.png"
+    dst: "/usr/share/icons/hicolor/32x32/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-48.png"
+    dst: "/usr/share/icons/hicolor/48x48/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-64.png"
+    dst: "/usr/share/icons/hicolor/64x64/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-128.png"
+    dst: "/usr/share/icons/hicolor/128x128/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-256.png"
+    dst: "/usr/share/icons/hicolor/256x256/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-512.png"
+    dst: "/usr/share/icons/hicolor/512x512/apps/bakbak.png"
+
+scripts:
+  postinstall: "${BAKBAK_SRC_DIR}/packaging/linux/postinstall.sh"
