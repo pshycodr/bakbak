@@ -1,8 +1,11 @@
+import os
 import shutil
 import sys
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
+
+from system.paths import is_frozen
 
 
 def is_supported() -> bool:
@@ -17,9 +20,14 @@ def _desktop_path() -> Path:
 
 
 def _exec_line() -> str:
+    appimage = os.environ.get("APPIMAGE")
+    if appimage:
+        return f'"{appimage}"'
     exe = shutil.which("bakbak")
     if exe:
         return f'"{exe}"'
+    if is_frozen():
+        return f'"{Path(sys.executable).resolve()}"'
     main_py = Path(__file__).resolve().parents[1] / "main.py"
     return f'"{sys.executable}" "{main_py}"'
 
@@ -42,6 +50,7 @@ def sync_autostart(enabled: bool) -> None:
         "Name=BakBak\n"
         "Comment=Voice dictation\n"
         f"Exec={_exec_line()}\n"
+        "Icon=bakbak\n"
         "Terminal=false\n"
         "X-GNOME-Autostart-enabled=true\n"
     )

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=BakBak
+GenericName=Voice Dictation
+Comment=Offline push-to-talk voice dictation
+Exec=bakbak
+Icon=bakbak
+Terminal=false
+Categories=AudioVideo;Audio;Utility;
+Keywords=dictation;voice;speech;transcription;
+StartupWMClass=bakbak

@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from constants.version import get_version
+from system import autostart
 from system.paths import (
     assets_dir,
     cache_search_roots,
@@ -52,3 +53,19 @@ class PackagingCoreTests(unittest.TestCase):
         )
         self.assertEqual(s_proc.returncode, 0, s_proc.stderr)
         self.assertIn("self-test ok", s_proc.stdout)
+
+    def test_autostart_exec_line_prefers_appimage_and_frozen(self) -> None:
+        with patch.dict(
+            "os.environ", {"APPIMAGE": "/opt/BakBak.AppImage"}, clear=False
+        ):
+            self.assertEqual(autostart._exec_line(), '"/opt/BakBak.AppImage"')
+
+        with (
+            patch.dict("os.environ", {}, clear=False),
+            patch("os.environ.get", return_value=None),
+            patch("shutil.which", return_value=None),
+            patch("system.autostart.is_frozen", return_value=True),
+        ):
+            self.assertEqual(
+                autostart._exec_line(), f'"{Path(sys.executable).resolve()}"'
+            )
