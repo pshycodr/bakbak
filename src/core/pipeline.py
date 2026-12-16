@@ -13,7 +13,6 @@ from models.catalog import (
     get_model_specs,
     resolve_model_dir,
 )
-from models.clear import ClearEnhancer
 
 
 @dataclass
@@ -111,17 +110,28 @@ class Pipeline:
 
 def build_pipeline() -> Pipeline:
     from core.roles import resolve_model_for_language
-    from models.backends import create_backend
-    from models.detector import LanguageDetector
     from models.download.storage import resolve_model_dir as resolve_registry_dir
-    from models.engines import HimaEngine, WhisperEngine
-    from models.formatter import S1Formatter
     from models.lazy import OnDemand
     from models.registry import load_registry
     from models.transcriber import Transcriber
     from schemas.models import RegistryEntry
 
     registry = load_registry()
+
+    def _load_clear():
+        from models.clear import ClearEnhancer
+
+        return ClearEnhancer()
+
+    def _load_detector():
+        from models.detector import LanguageDetector
+
+        return LanguageDetector(whisper("detector", WISPER_MODEL_DETECTION))
+
+    def _load_formatter():
+        from models.formatter import S1Formatter
+
+        return S1Formatter()
 
     def whisper(spec_id: str, name: str):
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -150,6 +160,7 @@ def build_pipeline() -> Pipeline:
 
     def hima():
         os.environ["HF_HUB_OFFLINE"] = "1"
+        from models.engines import HimaEngine
         from models.hima_onnx import HimaONNX
 
         spec = get_model_specs()["hima"]
@@ -182,20 +193,26 @@ def build_pipeline() -> Pipeline:
         if entry.id == "hima-asr-onnx-int8":
             return hima()
         if entry.id.startswith("whisper-"):
+            from models.engines import WhisperEngine
+
             suffix = entry.id.removeprefix("whisper-")
             return WhisperEngine(whisper("whisper", suffix))
         model_dir = _entry_dir(entry)
         if model_dir is None:
             raise ModelNotInstalledError("Model not installed. Open settings.")
+        from models.backends import create_backend
+
         runner = create_backend(entry)
         runner.load(model_dir, settings)
         return runner
 
+    def _load_default_whisper():
+        from models.engines import WhisperEngine
+
+        return WhisperEngine(whisper("whisper", settings.whisper_model))
+
     handles: dict[str, OnDemand] = {
-        "whisper": OnDemand(
-            "whisper",
-            lambda: WhisperEngine(whisper("whisper", settings.whisper_model)),
-        ),
+        "whisper": OnDemand("whisper", _load_default_whisper),
         "hima": OnDemand("hima", hima),
     }
 
@@ -210,16 +227,13 @@ def build_pipeline() -> Pipeline:
         return handle
 
     return Pipeline(
-        OnDemand("clear", ClearEnhancer),
-        OnDemand(
-            "detector",
-            lambda: LanguageDetector(whisper("detector", WISPER_MODEL_DETECTION)),
-        ),
+        OnDemand("clear", _load_clear),
+        OnDemand("detector", _load_detector),
         Transcriber(
             {"en": handles["whisper"]},
             fallback=handles["hima"],
             role_engine_fn=_role_engine,
             all_handles_fn=lambda: list(handles.values()),
         ),
-        OnDemand(FORMATTER_MODEL, S1Formatter),
+        OnDemand(FORMATTER_MODEL, _load_formatter),
     )
