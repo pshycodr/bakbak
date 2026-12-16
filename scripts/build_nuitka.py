@@ -8,6 +8,7 @@ from pathlib import Path
 PACKAGES = (
     "app",
     "audio",
+    "bakbak",
     "constants",
     "core",
     "models",
