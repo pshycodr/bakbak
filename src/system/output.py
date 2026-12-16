@@ -13,6 +13,12 @@ def _is_wayland() -> bool:
     return bool(os.environ.get("WAYLAND_DISPLAY"))
 
 
+def _subprocess_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
 def _run(cmd: list[str], text: str | None = None) -> bool:
     if shutil.which(cmd[0]) is None:
         return False
@@ -24,6 +30,7 @@ def _run(cmd: list[str], text: str | None = None) -> bool:
             stderr=subprocess.DEVNULL,
             timeout=3,
             check=True,
+            env=_subprocess_env(),
         )
         return True
     except (subprocess.SubprocessError, OSError):

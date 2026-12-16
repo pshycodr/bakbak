@@ -69,3 +69,39 @@ class PackagingCoreTests(unittest.TestCase):
             self.assertEqual(
                 autostart._exec_line(), f'"{Path(sys.executable).resolve()}"'
             )
+
+
+class OutputEnvironmentTests(unittest.TestCase):
+    def test_paste_and_clipboard_subprocesses_do_not_inherit_ld_library_path(
+        self,
+    ) -> None:
+        from system import output
+
+        environments: list[dict[str, str]] = []
+
+        def fake_run(
+            cmd: list[str], **kwargs: object
+        ) -> subprocess.CompletedProcess[bytes]:
+            env = kwargs.get("env")
+            assert isinstance(env, dict)
+            environments.append(env)
+            return subprocess.CompletedProcess(cmd, 0, b"", b"")
+
+        with (
+            patch.dict(
+                "os.environ",
+                {
+                    "LD_LIBRARY_PATH": "/tmp/bundled-libs",
+                    "WAYLAND_DISPLAY": "wayland-0",
+                },
+                clear=False,
+            ),
+            patch("system.output.shutil.which", return_value="/usr/bin/tool"),
+            patch("system.output.subprocess.run", side_effect=fake_run),
+        ):
+            output.copy_to_clipboard("hello")
+            output.paste()
+
+        self.assertTrue(environments)
+        for env in environments:
+            self.assertNotIn("LD_LIBRARY_PATH", env)

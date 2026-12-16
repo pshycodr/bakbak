@@ -4,11 +4,11 @@ import threading
 from collections.abc import Callable
 
 import numpy as np
-import sounddevice as sd
 import soundfile as sf
 
 from constants.config import MIN_RECORD_SECONDS, RECORD_BLOCK_SIZE, RECORD_SAMPLE_RATE
 from constants.settings import settings
+from system.portaudio import sd
 
 
 class Recorder:

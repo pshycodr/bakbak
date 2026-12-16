@@ -73,6 +73,7 @@ APP_MODULES = (
     "system.hotkey",
     "system.output",
     "system.paths",
+    "system.portaudio",
     "system.self_test",
     "system.single_instance",
     "ui.about_page",
@@ -136,12 +137,32 @@ def run_self_test() -> int:
     ):
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+    from system.portaudio import (
+        bundled_portaudio_path,
+        load_sounddevice,
+        mapped_portaudio_paths,
+    )
+
+    load_sounddevice()
+
     native_list: list[str] = list(_NATIVE_MODULES)
     if sys.platform.startswith("linux"):
         native_list.append("evdev")
 
     for mod in (*native_list, *APP_MODULES):
         importlib.import_module(mod)
+
+    loaded_portaudio = mapped_portaudio_paths()
+    if sys.platform.startswith("linux"):
+        if not loaded_portaudio:
+            raise RuntimeError("PortAudio library is not loaded")
+        bundled = bundled_portaudio_path()
+        if bundled is not None:
+            loaded_paths = {str(Path(path).resolve()) for path in loaded_portaudio}
+            if str(bundled.resolve()) not in loaded_paths:
+                raise RuntimeError(
+                    f"Bundled PortAudio {bundled} is not loaded: {loaded_portaudio}"
+                )
 
     logo = assets_dir() / "logo.png"
     icon64 = assets_dir() / "icons" / "logo-64.png"
@@ -167,5 +188,7 @@ def run_self_test() -> int:
         raise RuntimeError("Registry loaded 0 entries")
 
     QApplication.instance() or QApplication([])
+    if loaded_portaudio:
+        print(f"portaudio: {loaded_portaudio[0]}")
     print(f"bakbak {get_version()} self-test ok ({len(entries)} registry entries)")
     return 0

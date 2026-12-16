@@ -1,7 +1,6 @@
 import sys
 from typing import Any, cast
 
-import sounddevice as sd
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -20,6 +19,7 @@ from constants.settings import (
     STYLING_OPTIONS,
     settings,
 )
+from system.portaudio import sd
 from ui.widgets import (
     SegmentedControl,
     SettingCard,
