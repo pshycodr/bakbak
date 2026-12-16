@@ -25,7 +25,7 @@ pkgbase = bakbak-bin
 	provides = bakbak
 	conflicts = bakbak
 	options = !strip
-	source = bakbak-0.1.0-linux-x86_64.tar.gz::https://github.com/OWNER/bakbak/releases/download/v0.1.0/bakbak-0.1.0-linux-x86_64.tar.gz
+	source = bakbak-0.1.0-linux-x86_64.tar.gz::https://github.com/pshycodr/bakbak/releases/download/v0.1.0/bakbak-0.1.0-linux-x86_64.tar.gz
 	sha256sums = d5fac7498cd24458002d79aa2123c530d4cf253fc0ea06bf19f400af7ee8706d
 
 pkgname = bakbak-bin
