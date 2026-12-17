@@ -49,6 +49,7 @@ for img in fedora:44 fedora:45; do
 done
 
 echo "=== Testing .AppImage without host PortAudio ==="
+chmod +x "$PKG_DIR_ABS"/BakBak-*-x86_64.AppImage
 for img in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13 fedora:44 fedora:45 archlinux:latest; do
   echo "--- Container: $img ---"
   docker run --rm -v "$PKG_DIR_ABS":/pkg:ro "$img" bash -c '
