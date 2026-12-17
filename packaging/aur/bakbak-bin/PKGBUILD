@@ -42,4 +42,6 @@ package() {
     install -Dm644 "assets/icons/logo-${size}.png" \
       "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/bakbak.png"
   done
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 THIRD_PARTY_NOTICES "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES"
 }
