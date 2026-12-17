@@ -1,6 +1,6 @@
 # Note: repository is not public yet
 pkgname=bakbak-bin
-pkgver=0.1.0
+pkgver=1.0.0
 pkgrel=1
 pkgdesc="Offline push-to-talk voice dictation (prebuilt binary)"
 arch=('x86_64')
