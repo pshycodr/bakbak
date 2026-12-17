@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a bug in BakBak
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please fill out the fields below so we can reproduce it.
+  - type: input
+    id: distro
+    attributes:
+      label: Linux distribution
+      description: Example: Ubuntu 24.04, Arch Linux, Fedora 44, Debian 12
+      placeholder: Arch Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: desktop
+    attributes:
+      label: Desktop environment and session
+      options:
+        - Hyprland (Wayland)
+        - GNOME (Wayland)
+        - KDE Plasma (Wayland)
+        - Sway / other wlroots (Wayland)
+        - X11
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: package_type
+    attributes:
+      label: Package type
+      options:
+        - AppImage
+        - Debian / Ubuntu (.deb)
+        - Fedora (.rpm)
+        - Linux tarball (.tar.gz)
+        - Built from source (uv)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BakBak version
+      description: Run `bakbak --version` and paste the output.
+      placeholder: bakbak 1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, including what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps to trigger the issue.
+      placeholder: |
+        1. Launch BakBak
+        2. Hold ctrl+alt+space
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Terminal output and logs
+      description: Paste any terminal output, `--self-test` output, or tracebacks.
+      render: text
