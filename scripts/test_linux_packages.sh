@@ -6,8 +6,9 @@ PKG_DIR_ABS="$(cd "$PKG_DIR" && pwd)"
 
 TARBALL="$(ls "$PKG_DIR_ABS"/bakbak-*-linux-x86_64.tar.gz | head -n1)"
 echo "=== Checking tarball license files ==="
-tar -tzf "$TARBALL" | grep -qE '^bakbak-[^/]+/LICENSE$'
-tar -tzf "$TARBALL" | grep -qE '^bakbak-[^/]+/THIRD_PARTY_NOTICES$'
+TARBALL_LIST="$(tar -tzf "$TARBALL")"
+grep -qE '^bakbak-[^/]+/LICENSE$' <<<"$TARBALL_LIST"
+grep -qE '^bakbak-[^/]+/THIRD_PARTY_NOTICES$' <<<"$TARBALL_LIST"
 
 echo "=== Testing .deb on Ubuntu 22.04/24.04 and Debian 12/13 ==="
 for img in ubuntu:22.04 ubuntu:24.04 debian:12 debian:13; do
