@@ -91,8 +91,8 @@ Run `make check` before every commit. It executes:
 3. For a release:
    - Ensure `pyproject.toml` version matches the intended `vX.Y.Z` tag and update `CHANGELOG.md`.
    - Push `main`, then create and push an annotated tag `git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`.
-   - GitHub Actions (`release.yml`) builds, tests, and creates a draft GitHub Release.
-   - Review and publish the draft release on GitHub. Publishing triggers `aur-bakbak.yml` and `aur-bakbak-bin.yml`.
+   - Create and publish the GitHub Release for `vX.Y.Z`.
+   - GitHub Actions (`release.yml`) builds, tests, uploads the Linux release assets to the published release, and then triggers `aur-bakbak.yml` and `aur-bakbak-bin.yml`.
 
 ## Trademark Notice
 

@@ -33,6 +33,7 @@ body:
     attributes:
       label: Package type
       options:
+        - AUR (bakbak / bakbak-bin / bakbak-git)
         - AppImage
         - Debian / Ubuntu (.deb)
         - Fedora (.rpm)

@@ -105,6 +105,16 @@ Additional models (`whisper-tiny` through `whisper-large-v3`, `parakeet-tdt`, `c
 
 ## Installation
 
+### Arch Linux (AUR)
+
+Three AUR packages are available (`bakbak-bin` for the prebuilt binary, `bakbak` to build from the tagged source release, and `bakbak-git` for the latest `main` branch):
+
+```sh
+yay -S bakbak-bin
+```
+
+### Linux Release Packages
+
 Grab the latest release files from [GitHub Releases](https://github.com/pshycodr/bakbak/releases) and verify checksums with `sha256sum -c SHA256SUMS`.
 
 ### Debian / Ubuntu (`.deb`)
