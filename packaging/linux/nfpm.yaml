@@ -82,6 +82,10 @@ contents:
     dst: "/usr/share/icons/hicolor/256x256/apps/bakbak.png"
   - src: "${BAKBAK_SRC_DIR}/assets/icons/logo-512.png"
     dst: "/usr/share/icons/hicolor/512x512/apps/bakbak.png"
+  - src: "${BAKBAK_SRC_DIR}/LICENSE"
+    dst: "/usr/share/licenses/bakbak/LICENSE"
+  - src: "${BAKBAK_SRC_DIR}/THIRD_PARTY_NOTICES"
+    dst: "/usr/share/licenses/bakbak/THIRD_PARTY_NOTICES"
 
 scripts:
   postinstall: "${BAKBAK_SRC_DIR}/packaging/linux/postinstall.sh"

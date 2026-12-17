@@ -1,4 +1,4 @@
-.PHONY: help run settings cli lint format format-check test check
+.PHONY: help run settings cli lint format format-check test check linux-packages test-linux-packages
 
 export HF_HOME := $(CURDIR)/.cache/huggingface
 export HF_HUB_CACHE := $(HF_HOME)/hub
@@ -14,6 +14,8 @@ help:
 	@echo "  make format-check              Check formatting with ruff"
 	@echo "  make test                      Run unit tests"
 	@echo "  make check                     Run lint, format-check, and tests"
+	@echo "  make linux-packages            Build tarball, .deb, .rpm, AppImage, SHA256SUMS in Ubuntu 22.04 container"
+	@echo "  make test-linux-packages       Test built Linux packages in clean containers"
 
 run:
 	uv run src/main.py
@@ -41,3 +43,9 @@ test:
 	QT_QPA_PLATFORM=offscreen uv run python -m unittest discover -s test -v
 
 check: lint format-check typecheck test
+
+linux-packages:
+	scripts/build_linux_packages.sh
+
+test-linux-packages:
+	scripts/test_linux_packages.sh

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DIST_DIR="${1:?usage: package_from_dist.sh <dist-dir> <src-dir> <out-dir>}"
-SRC_DIR="${2:?usage: package_from_dist.sh <dist-dir> <src-dir> <out-dir>}"
-OUT_DIR="${3:?usage: package_from_dist.sh <dist-dir> <src-dir> <out-dir>}"
+DIST_DIR="${1:?usage: package_from_dist.sh <dist-dir> <src-dir> <out-dir> [appimage-libs-dir]}"
+SRC_DIR="${2:?usage: package_from_dist.sh <dist-dir> <src-dir> <out-dir> [appimage-libs-dir]}"
+OUT_DIR="${3:?usage: package_from_dist.sh <dist-dir> <src-dir> <out-dir> [appimage-libs-dir]}"
+APPIMAGE_LIBS_DIR="${4:-/tmp/appimage-libs}"
 
 VERSION="$(tr -d '[:space:]' < "$DIST_DIR/constants/VERSION")"
 mkdir -p "$OUT_DIR"
@@ -14,6 +15,8 @@ rm -rf "$STAGE_TAR"
 mkdir -p "$STAGE_TAR"
 cp -a "$DIST_DIR"/. "$STAGE_TAR"/
 cp "$SRC_DIR/packaging/linux/bakbak.desktop" "$STAGE_TAR/bakbak.desktop"
+cp "$SRC_DIR/LICENSE" "$STAGE_TAR/LICENSE"
+cp "$SRC_DIR/THIRD_PARTY_NOTICES" "$STAGE_TAR/THIRD_PARTY_NOTICES"
 tar -C /tmp -czf "$OUT_DIR/bakbak-${VERSION}-linux-x86_64.tar.gz" "bakbak-${VERSION}-linux-x86_64"
 rm -rf "$STAGE_TAR"
 
@@ -36,12 +39,22 @@ nfpm package --config "$RENDERED_NFPM" --packager rpm --target "$OUT_DIR/"
 # 3. AppImage
 APPDIR="/tmp/BakBak.AppDir"
 rm -rf "$APPDIR"
-mkdir -p "$APPDIR/opt/bakbak" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+mkdir -p "$APPDIR/opt/bakbak/lib" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 cp -a "$DIST_DIR"/. "$APPDIR/opt/bakbak/"
+for lib in libportaudio.so.2 libasound.so.2; do
+  if [ ! -f "$APPIMAGE_LIBS_DIR/$lib" ]; then
+    echo "ERROR: missing AppImage library $APPIMAGE_LIBS_DIR/$lib (run build_in_ubuntu.sh first)" >&2
+    exit 1
+  fi
+  cp "$APPIMAGE_LIBS_DIR/$lib" "$APPDIR/opt/bakbak/lib/$lib"
+done
 cp "$SRC_DIR/packaging/linux/bakbak.desktop" "$APPDIR/bakbak.desktop"
 cp "$SRC_DIR/packaging/linux/bakbak.desktop" "$APPDIR/usr/share/applications/bakbak.desktop"
 cp "$SRC_DIR/assets/icons/logo-256.png" "$APPDIR/bakbak.png"
 cp "$SRC_DIR/assets/icons/logo-256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/bakbak.png"
+mkdir -p "$APPDIR/usr/share/licenses/bakbak"
+cp "$SRC_DIR/LICENSE" "$APPDIR/usr/share/licenses/bakbak/LICENSE"
+cp "$SRC_DIR/THIRD_PARTY_NOTICES" "$APPDIR/usr/share/licenses/bakbak/THIRD_PARTY_NOTICES"
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/usr/bin/env bash
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

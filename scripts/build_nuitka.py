@@ -76,6 +76,7 @@ def build_nuitka_args(
         f"--include-data-files={version_file}=constants/VERSION",
         f"--output-dir={output_dir}",
         "--output-filename=bakbak",
+        f"--jobs={min(4, os.cpu_count() or 4)}",
     ]
     for pkg in PACKAGES:
         args.append(f"--include-package={pkg}")
