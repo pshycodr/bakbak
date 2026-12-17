@@ -11,7 +11,7 @@ body:
     id: distro
     attributes:
       label: Linux distribution
-      description: Example: Ubuntu 24.04, Arch Linux, Fedora 44, Debian 12
+      description: "Example: Ubuntu 24.04, Arch Linux, Fedora 44, Debian 12"
       placeholder: Arch Linux
     validations:
       required: true
