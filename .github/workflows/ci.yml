@@ -3,11 +3,29 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "web/**"
+    paths:
+      - "src/**"
+      - "test/**"
+      - "scripts/**"
+      - "packaging/**"
+      - "assets/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/ci.yml"
   pull_request:
-    paths-ignore:
-      - "web/**"
+    paths:
+      - "src/**"
+      - "test/**"
+      - "scripts/**"
+      - "packaging/**"
+      - "assets/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "Makefile"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/ci.yml"
 
 permissions:
   contents: read

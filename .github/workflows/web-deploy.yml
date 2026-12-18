@@ -1,4 +1,4 @@
-name: Deploy Website to Cloudflare Pages
+name: Deploy Website to Cloudflare Workers
 
 on:
   workflow_run:
@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: read
-  deployments: write
 
 concurrency:
   group: web-production
@@ -54,11 +53,10 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: web
-          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: deploy
