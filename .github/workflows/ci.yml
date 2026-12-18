@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "src/**"
       - "test/**"
@@ -15,6 +15,7 @@ on:
       - ".pre-commit-config.yaml"
       - ".github/workflows/ci.yml"
   pull_request:
+    branches: [main, dev]
     paths:
       - "src/**"
       - "test/**"
