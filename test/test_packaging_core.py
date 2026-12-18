@@ -63,12 +63,34 @@ class PackagingCoreTests(unittest.TestCase):
         with (
             patch.dict("os.environ", {}, clear=False),
             patch("os.environ.get", return_value=None),
-            patch("shutil.which", return_value=None),
+            patch("shutil.which", return_value="/usr/bin/bakbak"),
             patch("system.autostart.is_frozen", return_value=True),
         ):
             self.assertEqual(
                 autostart._exec_line(), f'"{Path(sys.executable).resolve()}"'
             )
+
+    def test_sync_autostart_writes_and_removes_desktop_file(self) -> None:
+        import tempfile
+
+        with (
+            tempfile.TemporaryDirectory() as temp_dir,
+            patch("system.autostart.is_supported", return_value=True),
+            patch(
+                "system.autostart.QStandardPaths.writableLocation",
+                return_value=temp_dir,
+            ),
+        ):
+            desktop = Path(temp_dir) / "autostart" / "bakbak.desktop"
+            autostart.sync_autostart(True)
+            self.assertTrue(desktop.is_file())
+            content = desktop.read_text(encoding="utf-8")
+            self.assertIn("[Desktop Entry]", content)
+            self.assertIn("Hidden=false", content)
+            self.assertIn("StartupNotify=false", content)
+            self.assertIn("X-GNOME-Autostart-enabled=true", content)
+            autostart.sync_autostart(False)
+            self.assertFalse(desktop.exists())
 
 
 class OutputEnvironmentTests(unittest.TestCase):
