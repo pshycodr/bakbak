@@ -2,11 +2,12 @@ name: Website Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev/web]
     paths:
       - "web/**"
       - ".github/workflows/web.yml"
   pull_request:
+    branches: [main, dev/web]
     paths:
       - "web/**"
       - ".github/workflows/web.yml"
