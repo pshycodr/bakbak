@@ -49,6 +49,7 @@ class LiveApp(QObject):
         return listener
 
     def start(self) -> None:
+        autostart.sync_autostart(settings.start_at_login)
         self._listener.start()
 
     def stop(self) -> None:
