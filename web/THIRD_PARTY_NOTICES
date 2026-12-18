@@ -1,0 +1,22 @@
+BakBak Website - Third-Party Notices
+======================================
+
+This directory (`web/`) contains the static marketing website for BakBak and is
+excluded from source archives via `.gitattributes` (`/web export-ignore`).
+No `web/vendor/stageshow` code is bundled in this directory.
+
+Fonts (web/public/fonts/)
+-------------------------
+
+All bundled WOFF2 font files are licensed under the SIL Open Font License,
+Version 1.1 (OFL-1.1). See `web/public/fonts/OFL.txt` for the complete license
+text and copyright notices.
+
+  Font Family          Files                                      License
+  -------------------  -----------------------------------------  -------
+  Anek                 anek-{bangla,devanagari,gujarati,          OFL-1.1
+                       gurmukhi,kannada,latin,malayalam,
+                       tamil,telugu}.woff2
+  Bricolage Grotesque  bricolage-grotesque.woff2                  OFL-1.1
+  Figtree              figtree.woff2                              OFL-1.1
+  JetBrains Mono       jetbrains-mono.woff2                       OFL-1.1
