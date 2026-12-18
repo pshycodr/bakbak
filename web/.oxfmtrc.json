@@ -1,0 +1,16 @@
+{
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "sortImports": {
+    "internalPattern": ["@/", "@stageshow/"],
+    "newlinesBetween": true,
+    "groups": ["side_effect", ["builtin", "external"], "internal", ["parent", "sibling", "index"]]
+  },
+  "ignorePatterns": ["**/dist/**", "**/node_modules/**", "**/vendor/**", "pnpm-lock.yaml"]
+}

@@ -1,0 +1,35 @@
+.script-latin {
+  font-family: "Anek Latin", "Figtree", ui-sans-serif, system-ui, sans-serif;
+}
+
+.script-devanagari {
+  font-family: "Anek Devanagari", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-bangla {
+  font-family: "Anek Bangla", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-tamil {
+  font-family: "Anek Tamil", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-telugu {
+  font-family: "Anek Telugu", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-gujarati {
+  font-family: "Anek Gujarati", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-kannada {
+  font-family: "Anek Kannada", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-malayalam {
+  font-family: "Anek Malayalam", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}
+
+.script-gurmukhi {
+  font-family: "Anek Gurmukhi", "Anek Latin", "Figtree", ui-sans-serif, sans-serif;
+}

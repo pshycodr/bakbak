@@ -1,0 +1,147 @@
+.keycap-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(6, 22, 42, 0.22);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 0 rgba(6, 22, 42, 0.16);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease,
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.keycap--sm {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-width: 1px;
+  border-radius: 7px;
+  box-shadow: 0 1.5px 0 rgba(6, 22, 42, 0.15);
+  font-size: 11px;
+}
+
+.keycap--sm.keycap--wide {
+  min-width: 78px;
+  padding: 0 14px;
+}
+
+.keycap--md {
+  min-width: 46px;
+  height: 46px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+
+.keycap--md.keycap--wide {
+  min-width: 120px;
+  padding: 0 20px;
+}
+
+.keycap--lg {
+  min-width: 54px;
+  height: 52px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.keycap--lg.keycap--wide {
+  min-width: 140px;
+  padding: 0 24px;
+}
+
+.keycap[data-pressed="true"] {
+  transform: translateY(2px);
+  border-color: var(--color-forest);
+  background: var(--color-green);
+  box-shadow: 0 0 0 rgba(6, 22, 42, 0);
+}
+
+.keycap--sm[data-pressed="true"] {
+  transform: translateY(1.5px);
+}
+
+.keycap--dark {
+  border-color: rgba(250, 247, 236, 0.32);
+  background: transparent;
+  box-shadow: 0 4px 0 rgba(250, 247, 236, 0.14);
+  color: var(--color-cream);
+}
+
+.keycap--dark[data-pressed="true"] {
+  border-color: var(--color-green);
+  background: var(--color-green);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  color: var(--color-ink);
+}
+
+.keycap--ghost {
+  border-color: transparent;
+  background: rgba(6, 22, 42, 0.06);
+  box-shadow: none;
+}
+
+.keycap--ghost[data-pressed="true"] {
+  transform: translateY(1px);
+  background: var(--color-green);
+}
+
+.text-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 2px;
+  background: currentColor;
+  vertical-align: -0.16em;
+  animation: caret-blink 1.05s steps(1) infinite;
+}
+
+.text-caret--green {
+  background: var(--color-forest);
+}
+
+.bg-dot-grid {
+  background-image: radial-gradient(rgba(6, 22, 42, 0.11) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.bg-dot-grid-light {
+  background-image: radial-gradient(rgba(250, 247, 236, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.footer-link {
+  color: inherit;
+  opacity: 0.72;
+  transition:
+    opacity 0.15s ease,
+    color 0.15s ease;
+}
+
+.footer-link:hover {
+  opacity: 1;
+  color: var(--color-mint);
+}

@@ -1,0 +1,15 @@
+export const SITE = {
+  name: "BakBak",
+  version: "1.0.0",
+  authorLabel: "Anish Roy (pshycodr)",
+  authorUrl: "https://github.com/pshycodr",
+  license: "GPL-3.0-or-later",
+  githubUrl: "https://github.com/pshycodr/bakbak",
+  releasesUrl: "https://github.com/pshycodr/bakbak/releases",
+  installGuideUrl: "https://github.com/pshycodr/bakbak/blob/main/docs/install.md",
+  licenseUrl: "https://github.com/pshycodr/bakbak/blob/main/LICENSE",
+  issuesUrl: "https://github.com/pshycodr/bakbak/issues",
+  contactEmail: "hello@anishroy.dev",
+  shortcut: ["ctrl", "alt", "space"],
+  settingsShortcut: "ctrl+alt+s",
+} as const;

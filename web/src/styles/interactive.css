@@ -1,0 +1,416 @@
+.aw-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(6, 22, 42, 0.04);
+  color: #06162a;
+}
+
+.aw-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(6, 22, 42, 0.08);
+  background: #faf7ec;
+}
+
+.aw-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  color: #06162a;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aw-title-icon {
+  width: 14px;
+  height: 14px;
+  color: #1f8a4c;
+}
+
+.aw-app-tag {
+  margin-left: auto;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #d7fcd9;
+  color: #14663a;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.aw-body {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 18px 72px;
+  overflow: hidden;
+}
+
+.aw-body--chat {
+  padding: 0;
+}
+
+.aw-chat-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  height: 100%;
+}
+
+@media (min-width: 640px) {
+  .aw-chat-layout {
+    grid-template-columns: 168px 1fr;
+  }
+}
+
+.aw-chat-rail {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 10px;
+  border-right: 1px solid rgba(6, 22, 42, 0.08);
+  background: #faf7ec;
+}
+
+@media (min-width: 640px) {
+  .aw-chat-rail {
+    display: flex;
+  }
+}
+
+.aw-chat-workspace {
+  padding: 0 8px 8px;
+  color: #06162a;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.aw-chat-channel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: #566175;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.aw-chat-channel--active {
+  background: #06162a;
+  color: #faf7ec;
+}
+
+.aw-chat-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px 74px;
+  min-width: 0;
+}
+
+.aw-bubble {
+  max-width: 82%;
+  padding: 9px 13px;
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.aw-bubble-name {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.aw-bubble--them {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: #f2eedf;
+  color: #3c4759;
+}
+
+.aw-bubble--me {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: #06162a;
+  color: #faf7ec;
+  font-weight: 600;
+}
+
+.aw-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 21px;
+  opacity: 0.7;
+}
+
+.aw-typing-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #50efa7;
+  animation: pill-dot 1s ease-in-out infinite;
+}
+
+.aw-composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  min-height: 46px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid rgba(6, 22, 42, 0.12);
+  border-radius: 14px;
+  background: #faf7ec;
+}
+
+.aw-composer-text {
+  flex: 1;
+  min-height: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.aw-placeholder {
+  color: #8b95a6;
+  font-weight: 500;
+}
+
+.aw-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #42d784;
+  color: #06162a;
+}
+
+.aw-send svg {
+  width: 15px;
+  height: 15px;
+}
+
+.aw-body--editor {
+  padding: 22px 26px;
+  background:
+    linear-gradient(90deg, rgba(6, 22, 42, 0.03) 0, rgba(6, 22, 42, 0.03) 1px, transparent 1px) 0
+      0 / 100% 100%,
+    #ffffff;
+}
+
+.aw-doc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(6, 22, 42, 0.08);
+}
+
+.aw-doc-pill {
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #f2eedf;
+  color: #566175;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.aw-doc-title {
+  margin: 0;
+  font-family: "Bricolage Grotesque", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.aw-doc-meta {
+  margin: 2px 0 16px;
+  color: #8b95a6;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.aw-doc-line {
+  min-height: 28px;
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.aw-doc-line--faint {
+  color: #7c8798;
+  font-weight: 500;
+}
+
+.aw-body--email {
+  padding: 0;
+}
+
+.aw-mail-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  border-bottom: 1px solid rgba(6, 22, 42, 0.07);
+  font-size: 12.5px;
+}
+
+.aw-mail-field > span:first-child {
+  flex: none;
+  width: 52px;
+  color: #8b95a6;
+  font-weight: 600;
+}
+
+.aw-mail-field .aw-mail-chip {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #f2eedf;
+  color: #06162a;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.aw-mail-field strong {
+  font-weight: 600;
+}
+
+.aw-mail-content {
+  padding: 18px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.aw-body--terminal {
+  background: #06162a;
+  color: #faf7ec;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.aw-term-line {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.aw-term-line--dim {
+  color: rgba(250, 247, 236, 0.45);
+}
+
+.aw-term-prompt {
+  color: #50efa7;
+  font-weight: 700;
+}
+
+.aw-term-caret {
+  display: inline-block;
+  width: 7px;
+  height: 1.15em;
+  margin-left: 2px;
+  background: #50efa7;
+  vertical-align: -0.2em;
+  animation: caret-blink 1.05s steps(1) infinite;
+}
+
+.aw-term-chev {
+  display: inline;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+
+@media (max-width: 640px) {
+  .aw-bar {
+    height: 38px;
+    padding: 0 11px;
+  }
+
+  .aw-app-tag {
+    display: none;
+  }
+
+  .aw-body {
+    height: 262px;
+    padding: 14px;
+  }
+
+  .aw-body--editor {
+    padding: 18px 16px;
+  }
+
+  .aw-doc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(6, 22, 42, 0.08);
+  }
+
+  .aw-doc-pill {
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: #f2eedf;
+    color: #566175;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .aw-mail-chip {
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: #f2eedf;
+    color: #06162a;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .aw-doc-title {
+    font-size: 19px;
+  }
+
+  .aw-doc-line {
+    font-size: 14.5px;
+  }
+
+  .aw-bubble {
+    font-size: 13.5px;
+    max-width: 92%;
+  }
+
+  .aw-mail-content {
+    padding: 14px;
+    font-size: 15px;
+  }
+}

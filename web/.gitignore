@@ -1,0 +1,6 @@
+node_modules
+dist
+.vite
+review
+*.local
+.DS_Store
