@@ -1,0 +1,186 @@
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtWidgets import QApplication
+
+from constants.settings import Settings
+from system.hotkey import HotkeyListener
+from ui.pill.context import RenderContext
+from ui.pill.controller import PillController
+from ui.pill.states.base import StateId
+from ui.pill.theme import DARK_PILL
+
+_APP = QApplication.instance() or QApplication([])
+
+
+class TestHandsFreeSettings(unittest.TestCase):
+    def test_defaults_and_sanitize(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            s = Settings(Path(tmp) / "config.json")
+            self.assertEqual(s.hands_free_mode, "double_full")
+            self.assertEqual(s.hands_free_hotkey, "ctrl+alt+h")
+            self.assertEqual(s.hands_free_cancel_mode, "double_esc")
+            self.assertEqual(s.hands_free_double_tap_ms, 400)
+
+            changed = s.update(
+                hands_free_mode="double_last_key",
+                hands_free_hotkey="ctrl+shift+h",
+                hands_free_cancel_mode="single_esc",
+                hands_free_double_tap_ms=350,
+            )
+            self.assertIn("hands_free.mode", changed)
+            self.assertIn("hands_free.hotkey", changed)
+            self.assertIn("hands_free.cancel_mode", changed)
+            self.assertIn("hands_free.double_tap_ms", changed)
+            self.assertEqual(s.hands_free_mode, "double_last_key")
+            self.assertEqual(s.hands_free_hotkey, "ctrl+shift+h")
+            self.assertEqual(s.hands_free_cancel_mode, "single_esc")
+            self.assertEqual(s.hands_free_double_tap_ms, 350)
+
+            s.apply_snapshot(
+                {
+                    "hands_free": {
+                        "mode": "bogus",
+                        "hotkey": "   ",
+                        "cancel_mode": "invalid",
+                        "double_tap_ms": 99999,
+                    }
+                }
+            )
+            self.assertEqual(s.hands_free_mode, "double_full")
+            self.assertEqual(s.hands_free_hotkey, "ctrl+alt+h")
+            self.assertEqual(s.hands_free_cancel_mode, "double_esc")
+            self.assertEqual(s.hands_free_double_tap_ms, 400)
+
+    def test_env_override(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            s = Settings(Path(tmp) / "config.json")
+            with patch.dict(os.environ, {"BAKBAK_HANDS_FREE_HOTKEY": "super+space"}):
+                self.assertEqual(
+                    s.env_override("hands_free_hotkey"), "BAKBAK_HANDS_FREE_HOTKEY"
+                )
+                self.assertEqual(s.hands_free_hotkey, "super+space")
+
+
+@unittest.skipUnless(
+    sys.platform.startswith("linux"), "evdev hotkey listener is Linux-only"
+)
+class TestHandsFreeHotkeyListener(unittest.TestCase):
+    def test_double_last_key_and_escape(self) -> None:
+        from evdev import ecodes
+
+        clock = {"t": 10.0}
+        listener = HotkeyListener(
+            spec="ctrl+alt+space",
+            settings_spec="ctrl+alt+s",
+            hands_free_spec="ctrl+alt+h",
+            hands_free_mode="double_last_key",
+            double_tap_ms=400,
+            now_fn=lambda: clock["t"],
+        )
+
+        events: list[str] = []
+        listener.pressed.connect(lambda: events.append("pressed"))
+        listener.released.connect(lambda: events.append("released"))
+        listener.hands_free_last_key_double.connect(lambda: events.append("hf_double"))
+        listener.escape_pressed.connect(lambda: events.append("esc"))
+
+        def send(code: int, value: int, dt: float = 0.0) -> None:
+            clock["t"] += dt
+            listener._on_key_event(
+                SimpleNamespace(type=ecodes.EV_KEY, code=code, value=value)
+            )
+
+        send(ecodes.KEY_LEFTCTRL, 1)
+        send(ecodes.KEY_LEFTALT, 1)
+        send(ecodes.KEY_SPACE, 1, 0.05)
+        send(ecodes.KEY_SPACE, 0, 0.1)
+        send(ecodes.KEY_SPACE, 1, 0.15)
+        self.assertEqual(events, ["pressed", "released", "pressed", "hf_double"])
+
+        send(ecodes.KEY_ESC, 1, 0.1)
+        self.assertEqual(events[-1], "esc")
+
+    def test_double_last_key_timeout(self) -> None:
+        from evdev import ecodes
+
+        clock = {"t": 10.0}
+        listener = HotkeyListener(
+            spec="ctrl+alt+space",
+            settings_spec="ctrl+alt+s",
+            hands_free_mode="double_last_key",
+            double_tap_ms=300,
+            now_fn=lambda: clock["t"],
+        )
+
+        double_hits: list[bool] = []
+        listener.hands_free_last_key_double.connect(lambda: double_hits.append(True))
+
+        def send(code: int, value: int, dt: float = 0.0) -> None:
+            clock["t"] += dt
+            listener._on_key_event(
+                SimpleNamespace(type=ecodes.EV_KEY, code=code, value=value)
+            )
+
+        send(ecodes.KEY_LEFTCTRL, 1)
+        send(ecodes.KEY_LEFTALT, 1)
+        send(ecodes.KEY_SPACE, 1, 0.05)
+        send(ecodes.KEY_SPACE, 0, 0.1)
+        send(ecodes.KEY_SPACE, 1, 0.5)
+        self.assertEqual(double_hits, [])
+
+    def test_dedicated_hotkey(self) -> None:
+        from evdev import ecodes
+
+        listener = HotkeyListener(
+            spec="ctrl+alt+space",
+            settings_spec="ctrl+alt+s",
+            hands_free_spec="ctrl+alt+h",
+            hands_free_mode="dedicated_hotkey",
+        )
+
+        toggles: list[bool] = []
+        listener.hands_free_toggled.connect(lambda: toggles.append(True))
+
+        def send(code: int, value: int) -> None:
+            listener._on_key_event(
+                SimpleNamespace(type=ecodes.EV_KEY, code=code, value=value)
+            )
+
+        send(ecodes.KEY_LEFTCTRL, 1)
+        send(ecodes.KEY_LEFTALT, 1)
+        send(ecodes.KEY_H, 1)
+        send(ecodes.KEY_H, 0)
+        self.assertEqual(toggles, [True])
+
+
+class TestHandsFreePillState(unittest.TestCase):
+    def test_hands_free_pill_state_renders(self) -> None:
+        clock = {"t": 0.0}
+        ctrl = PillController(now_fn=lambda: clock["t"])
+        ctrl.show(StateId.LISTENING)
+        clock["t"] = 0.5
+        ctrl.advance(clock["t"])
+        self.assertEqual(ctrl.current_state_id, StateId.LISTENING)
+
+        ctrl.show(StateId.HANDS_FREE)
+        clock["t"] = 1.0
+        ctrl.advance(clock["t"])
+        self.assertEqual(ctrl.current_state_id, StateId.HANDS_FREE)
+
+        img = QImage(232, 52, QImage.Format.Format_ARGB32_Premultiplied)
+        painter = QPainter(img)
+        ctx = RenderContext(
+            theme=DARK_PILL,
+            show_label=True,
+            with_background=True,
+            level_at=lambda _d: 0.4,
+        )
+        ctrl.paint(painter, clock["t"], ctx)
+        painter.end()
