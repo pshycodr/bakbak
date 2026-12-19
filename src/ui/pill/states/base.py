@@ -10,6 +10,7 @@ class StateId(Enum):
     INVOCATION = "invocation"
     LOADING = "loading"
     LISTENING = "listening"
+    HANDS_FREE = "hands_free"
     CLEANING = "cleaning"
     TRANSCRIBING = "transcribing"
     FORMATTING = "formatting"
