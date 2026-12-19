@@ -8,7 +8,39 @@ export interface UseOsResult {
   os: OsId;
   name: string;
   isSupported: boolean;
-  setPreviewOs: (nextOs: OsId | null) => void;
+}
+
+export interface ReleaseAsset {
+  name: string;
+  downloadUrl: string;
+  sizeBytes: number;
+}
+
+export interface GitHubRelease {
+  tagName: string;
+  version: string;
+  name: string;
+  htmlUrl: string;
+  publishedAt: string;
+  assets: ReleaseAsset[];
+}
+
+export interface UseReleasesResult {
+  releases: GitHubRelease[];
+  isLoading: boolean;
+}
+
+export interface InstallCommandItem {
+  id: string;
+  label: string;
+  command: string;
+}
+
+export interface ReleaseInstallView {
+  asset: ReleaseAsset | null;
+  checksumAsset: ReleaseAsset | null;
+  commandItems: InstallCommandItem[] | null;
+  note: string;
 }
 
 export interface UseInViewResult {

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 import type { ReactElement } from "react";
 
+import { MascotClosedBody } from "@/components/mascot/MascotClosedBody";
+import { MascotClosedDefs } from "@/components/mascot/MascotClosedDefs";
 import { MascotEyes } from "@/components/mascot/MascotEyes";
 import { MASCOT_BAR_SPECS } from "@/constants/sections";
 import { usePrefersReducedMotion } from "@/hooks";
@@ -125,7 +127,6 @@ export function BakBakMascot({
   }, [activeMood, isReducedMotion]);
 
   const height = Math.round((size * VIEWBOX_HEIGHT) / VIEWBOX_SIZE);
-  const closedGradId = `${gradientId}-closed`;
   const isMouthOpen = activeMood === "listening" || activeMood === "thinking";
 
   return (
@@ -143,27 +144,11 @@ export function BakBakMascot({
           <stop stopColor="#8AF857" />
           <stop offset="1" stopColor="#3ACC74" />
         </linearGradient>
-        <linearGradient
-          id={closedGradId}
-          x1="170"
-          y1="715"
-          x2="660"
-          y2="730"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0" stopColor="#1F8A4C" />
-          <stop offset="0.55" stopColor="#3ACC74" />
-          <stop offset="1" stopColor="#8AF857" />
-        </linearGradient>
+        <MascotClosedDefs prefixId={gradientId} />
       </defs>
       <g className="rig">
-        <g className="ld-mascot-closed">
-          <circle cx="429" cy="453" r="292" fill={`url(#${closedGradId})`} />
-          <path d="M257 637 Q208 745 227 791 Q325 745 417 705 Z" fill="#3ACC74" />
-          <circle cx="466" cy="410" r="270" fill="#FAF7EC" />
-        </g>
-        <g className="ld-mascot-open">
-          <image href="/brand/body.png" width="1019" height="1024" />
+        <MascotClosedBody prefixId={gradientId} />
+        <g className="ld-mascot-sparks">
           <image className="sparks" href="/brand/sparks.png" width="1019" height="1024" />
         </g>
         <MascotEyes isDone={activeMood === "done"} eyesRef={eyesRef} />

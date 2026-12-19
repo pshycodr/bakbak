@@ -2,6 +2,7 @@ export * from "./useActiveGuideStop";
 export * from "./useAutoDictation";
 export * from "./useCopy";
 export * from "./useCycle";
+export * from "./useGitHubReleases";
 export * from "./useHoldToTalk";
 export * from "./useInView";
 export * from "./useOs";

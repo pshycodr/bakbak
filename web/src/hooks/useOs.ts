@@ -1,9 +1,5 @@
-import { useEffect, useState } from "react";
-
 import { OS_NAMES } from "@/constants/sections";
 import type { OsId, UseOsResult } from "@/types";
-
-const OS_EVENT_NAME = "bakbak:os";
 
 function detectOs(): OsId {
   if (typeof navigator === "undefined") {
@@ -25,44 +21,12 @@ function detectOs(): OsId {
   return "other";
 }
 
-function setPreviewOs(nextOs: OsId | null): void {
-  window.dispatchEvent(new CustomEvent(OS_EVENT_NAME, { detail: nextOs }));
-}
-
 export function useOS(): UseOsResult {
-  const [os, setOs] = useState<OsId>(detectOs);
-
-  useEffect(() => {
-    const onCustomOs = (event: Event): void => {
-      if (!(event instanceof CustomEvent)) {
-        return;
-      }
-      const detail: unknown = event.detail;
-      if (detail === null) {
-        setOs(detectOs());
-        return;
-      }
-      if (
-        detail === "linux" ||
-        detail === "windows" ||
-        detail === "mac" ||
-        detail === "phone" ||
-        detail === "other"
-      ) {
-        setOs(detail);
-      }
-    };
-
-    window.addEventListener(OS_EVENT_NAME, onCustomOs);
-    return () => {
-      window.removeEventListener(OS_EVENT_NAME, onCustomOs);
-    };
-  }, []);
+  const os = detectOs();
 
   return {
     os,
     name: OS_NAMES[os],
     isSupported: os === "linux",
-    setPreviewOs,
   };
 }
