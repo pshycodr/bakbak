@@ -2,6 +2,7 @@ import { Check, Copy, Download } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { INPUT_GROUP_COMMAND } from "@/constants/install";
 import { DISTRO_TABS, FALLBACK_RELEASE, resolveReleaseInstall } from "@/constants/releases";
 import { useGitHubReleases } from "@/hooks/useGitHubReleases";
 import { useOS } from "@/hooks/useOs";
@@ -10,6 +11,11 @@ import type { GitHubRelease, InstallCommandItem, ReleaseInstallView } from "@/ty
 const COPY_RESET_MS = 1800;
 const ICON_SIZE = 14;
 const TAB_SPRING = { type: "spring" as const, duration: 0.28, bounce: 0 };
+const INPUT_GROUP_ITEM: InstallCommandItem = {
+  id: "input-group",
+  label: "Allow input access",
+  command: INPUT_GROUP_COMMAND,
+};
 
 function renderReleaseBar(options: {
   releases: GitHubRelease[];
@@ -225,11 +231,18 @@ export function DownloadSection(): ReactNode {
       </div>
 
       <details>
-        <summary>What happens on first launch?</summary>
+        <summary>One-time setup so the hotkey works</summary>
+        <div className="ld-cmd-list ld-setup-cmd">
+          {renderCommandRow({
+            item: INPUT_GROUP_ITEM,
+            copiedId,
+            onCopy: handleCopyCommand,
+          })}
+        </div>
         <p>
-          BakBak downloads the speech recognition model once (about 600 MB), verifies the tray icon,
-          and guides you through setting up your global shortcut on Wayland or X11. Everything after
-          that runs 100% offline.
+          Log out and back in to apply the change. Then hold <strong>Ctrl+Alt+Space</strong> in any
+          app to talk. If automatic paste isn&apos;t available on your desktop, BakBak copies the
+          text so you can press <strong>Ctrl+V</strong>.
         </p>
       </details>
     </section>
