@@ -1,6 +1,7 @@
 import os
 import signal
 import sys
+import time
 
 if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
@@ -36,6 +37,12 @@ class LiveApp(QObject):
         self._last_language = settings.fallback_language
         self._pending_hotkey_reload = False
         self._settings_window: SettingsWindow | None = None
+        self._hands_free = False
+        self._pressed_at: float | None = None
+        self._last_esc_at: float | None = None
+        self._stop_timer = QTimer(self)
+        self._stop_timer.setSingleShot(True)
+        self._stop_timer.timeout.connect(self._flush_pending_stop)
 
         self.level_received.connect(self._bubble.push_level)
         settings.subscribe(self._on_settings_changed)
@@ -44,6 +51,9 @@ class LiveApp(QObject):
         listener = HotkeyListener()
         listener.pressed.connect(self._on_press)
         listener.released.connect(self._on_release)
+        listener.hands_free_toggled.connect(self._on_hands_free_hotkey)
+        listener.hands_free_last_key_double.connect(self._on_hands_free_last_key_double)
+        listener.escape_pressed.connect(self._on_escape_pressed)
         listener.settings_triggered.connect(self.open_settings)
         listener.failed.connect(self._on_listener_failed)
         return listener
@@ -100,23 +110,34 @@ class LiveApp(QObject):
             autostart.sync_autostart(settings.start_at_login)
         if "bubble_bottom_margin" in changed and self._bubble.isVisible():
             self._bubble.reposition()
-        if "hotkey" in changed or "settings_hotkey" in changed:
+        if (
+            "hotkey" in changed
+            or "settings_hotkey" in changed
+            or "hands_free.mode" in changed
+            or "hands_free.hotkey" in changed
+            or "hands_free.double_tap_ms" in changed
+        ):
             if self._session is not None and self._session.isRunning():
                 self._pending_hotkey_reload = True
             else:
                 self._reload_hotkey_listener()
 
-    def _on_press(self) -> None:
+    def _start_session(self, hands_free: bool = False) -> bool:
         if self._session is not None and self._session.isRunning():
-            return
+            return False
         try:
             self._recorder.start(on_level=self.level_received.emit)
         except OSError as error:
             self._bubble.show_error("Mic error")
             print(f"Microphone error: {error}", file=sys.stderr)
-            return
+            return False
 
-        self._bubble.show_invocation()
+        self._hands_free = hands_free
+        self._last_esc_at = None
+        if hands_free:
+            self._bubble.show_hands_free()
+        else:
+            self._bubble.show_invocation()
         session = LiveSession(
             self._pipeline, self._recorder, fallback=self._last_language
         )
@@ -129,10 +150,101 @@ class LiveApp(QObject):
         session.finished.connect(self._clear_session)
         self._session = session
         session.start()
+        return True
 
-    def _on_release(self) -> None:
+    def _enable_hands_free(self) -> None:
+        self._stop_timer.stop()
+        self._hands_free = True
+        self._pressed_at = None
+        self._last_esc_at = None
+        self._bubble.show_hands_free()
+
+    def _stop_hands_free(self) -> None:
+        self._stop_timer.stop()
+        self._hands_free = False
+        self._pressed_at = None
+        self._last_esc_at = None
         if self._session is not None:
             self._session.request_stop()
+
+    def _cancel_hands_free(self) -> None:
+        self._stop_timer.stop()
+        self._hands_free = False
+        self._pressed_at = None
+        self._last_esc_at = None
+        if self._session is not None:
+            self._session.cancel()
+        self._bubble.hide_now()
+
+    def _flush_pending_stop(self) -> None:
+        self._pressed_at = None
+        if not self._hands_free and self._session is not None:
+            self._session.request_stop()
+
+    def _on_press(self) -> None:
+        if self._hands_free:
+            self._stop_hands_free()
+            return
+        if (
+            self._stop_timer.isActive()
+            and settings.hands_free_mode == "double_full"
+            and self._session is not None
+            and self._session.isRunning()
+        ):
+            self._enable_hands_free()
+            return
+        if self._session is not None and self._session.isRunning():
+            return
+        if self._start_session(hands_free=False):
+            self._pressed_at = time.monotonic()
+
+    def _on_release(self) -> None:
+        if self._hands_free or self._pressed_at is None:
+            return
+        if self._session is None:
+            self._pressed_at = None
+            return
+        hold_ms = (time.monotonic() - self._pressed_at) * 1000.0
+        tap_ms = settings.hands_free_double_tap_ms
+        if (
+            settings.hands_free_mode in ("double_full", "double_last_key")
+            and hold_ms < tap_ms
+        ):
+            self._stop_timer.start(tap_ms)
+            return
+        self._pressed_at = None
+        self._session.request_stop()
+
+    def _on_hands_free_last_key_double(self) -> None:
+        if settings.hands_free_mode != "double_last_key":
+            return
+        if self._session is not None and self._session.isRunning():
+            self._enable_hands_free()
+        else:
+            self._start_session(hands_free=True)
+
+    def _on_hands_free_hotkey(self) -> None:
+        if settings.hands_free_mode != "dedicated_hotkey":
+            return
+        if self._hands_free:
+            self._stop_hands_free()
+        elif self._session is not None and self._session.isRunning():
+            self._enable_hands_free()
+        else:
+            self._start_session(hands_free=True)
+
+    def _on_escape_pressed(self) -> None:
+        if not self._hands_free:
+            return
+        if settings.hands_free_cancel_mode == "single_esc":
+            self._cancel_hands_free()
+            return
+        now = time.monotonic()
+        tap_s = settings.hands_free_double_tap_ms / 1000.0
+        if self._last_esc_at is not None and now - self._last_esc_at <= tap_s:
+            self._cancel_hands_free()
+        else:
+            self._last_esc_at = now
 
     def _on_language_locked(self, language: str) -> None:
         self._last_language = language
@@ -169,6 +281,10 @@ class LiveApp(QObject):
         self._bubble.show_error("Hotkey error")
 
     def _clear_session(self) -> None:
+        self._stop_timer.stop()
+        self._hands_free = False
+        self._pressed_at = None
+        self._last_esc_at = None
         self._session = None
         if self._pending_hotkey_reload:
             self._reload_hotkey_listener()
