@@ -11,6 +11,7 @@ from ui.pill.states.cleaning import CleaningState
 from ui.pill.states.done import DoneState
 from ui.pill.states.error import ErrorState
 from ui.pill.states.formatting import FormattingState
+from ui.pill.states.hands_free import HandsFreeState
 from ui.pill.states.invocation import InvocationState
 from ui.pill.states.listening import ListeningState
 from ui.pill.states.loading import LoadingState
@@ -26,6 +27,7 @@ _STATE_FACTORIES: dict[StateId, type] = {
     StateId.INVOCATION: InvocationState,
     StateId.LOADING: LoadingState,
     StateId.LISTENING: ListeningState,
+    StateId.HANDS_FREE: HandsFreeState,
     StateId.CLEANING: CleaningState,
     StateId.TRANSCRIBING: TranscribingState,
     StateId.FORMATTING: FormattingState,
@@ -147,7 +149,7 @@ class PillController(QObject):
         self._label = self._incoming_label
         self._incoming = None
         self._settled_emitted = False
-        exempt = self._current.state_id == StateId.LISTENING
+        exempt = self._current.state_id in (StateId.LISTENING, StateId.HANDS_FREE)
         self._dwell_until = (
             0.0 if (exempt or not self._current.loops) else now + DWELL_SECONDS
         )
@@ -162,7 +164,8 @@ class PillController(QObject):
         while self._queue and self._incoming is None:
             if (
                 self._current.loops
-                and self._current.state_id != StateId.LISTENING
+                and self._current.state_id
+                not in (StateId.LISTENING, StateId.HANDS_FREE)
                 and now < self._dwell_until
             ):
                 return True

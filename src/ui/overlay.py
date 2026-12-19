@@ -136,6 +136,12 @@ class Bubble(QWidget):
         self.set_transcript(transcript)
         self._begin(StateId.LISTENING)
 
+    def show_hands_free(self) -> None:
+        self._hide_timer.stop()
+        self._listen_timer.stop()
+        self._recording = True
+        self._begin(StateId.HANDS_FREE)
+
     def set_transcript(self, text: str) -> None:
         if not self._recording:
             return
