@@ -91,6 +91,7 @@ def _defaults() -> dict[str, Any]:
             "hotkey": "ctrl+alt+h",
             "cancel_mode": "double_esc",
             "double_tap_ms": 400,
+            "max_minutes": 10,
         },
         "setup": {
             "completed": False,
@@ -226,6 +227,13 @@ def _sanitize(
             and 150 <= tap_ms <= 1000
         ):
             out["hands_free"]["double_tap_ms"] = tap_ms
+        max_min = hands_free.get("max_minutes")
+        if (
+            isinstance(max_min, int)
+            and not isinstance(max_min, bool)
+            and 1 <= max_min <= 60
+        ):
+            out["hands_free"]["max_minutes"] = max_min
 
     setup = data.get("setup")
     if isinstance(setup, dict) and isinstance(setup.get("completed"), bool):
@@ -358,6 +366,8 @@ class Settings:
                 merged["hands_free"]["cancel_mode"] = value
             elif key == "hands_free_double_tap_ms":
                 merged["hands_free"]["double_tap_ms"] = value
+            elif key == "hands_free_max_minutes":
+                merged["hands_free"]["max_minutes"] = value
             elif key == "setup_completed":
                 merged["setup"]["completed"] = value
             else:
@@ -498,6 +508,10 @@ class Settings:
     @property
     def hands_free_double_tap_ms(self) -> int:
         return int(self._data["hands_free"]["double_tap_ms"])
+
+    @property
+    def hands_free_max_minutes(self) -> int:
+        return int(self._data["hands_free"]["max_minutes"])
 
     @property
     def setup_completed(self) -> bool:
