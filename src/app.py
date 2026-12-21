@@ -18,8 +18,12 @@ from system import autostart
 from system.hotkey import HotkeyListener
 from system.single_instance import SingleInstanceServer, notify_running
 from ui.overlay import Bubble
+from ui.pill.handsfree.constants import ARMED_WINDOW_SECONDS
 from ui.settings_window import SettingsWindow
 from ui.theme import app_icon
+
+STOP_GUARD_SECONDS = 0.5
+MS_PER_MINUTE = 60_000
 
 
 class LiveApp(QObject):
@@ -38,11 +42,15 @@ class LiveApp(QObject):
         self._pending_hotkey_reload = False
         self._settings_window: SettingsWindow | None = None
         self._hands_free = False
+        self._hands_free_started_at: float | None = None
         self._pressed_at: float | None = None
         self._last_esc_at: float | None = None
         self._stop_timer = QTimer(self)
         self._stop_timer.setSingleShot(True)
         self._stop_timer.timeout.connect(self._flush_pending_stop)
+        self._max_timer = QTimer(self)
+        self._max_timer.setSingleShot(True)
+        self._max_timer.timeout.connect(self._stop_hands_free)
 
         self.level_received.connect(self._bubble.push_level)
         settings.subscribe(self._on_settings_changed)
@@ -133,11 +141,12 @@ class LiveApp(QObject):
             return False
 
         self._hands_free = hands_free
+        self._hands_free_started_at = time.monotonic() if hands_free else None
         self._last_esc_at = None
+        self._bubble.show_invocation()
         if hands_free:
             self._bubble.show_hands_free()
-        else:
-            self._bubble.show_invocation()
+            self._max_timer.start(settings.hands_free_max_minutes * MS_PER_MINUTE)
         session = LiveSession(
             self._pipeline, self._recorder, fallback=self._last_language
         )
@@ -155,26 +164,38 @@ class LiveApp(QObject):
     def _enable_hands_free(self) -> None:
         self._stop_timer.stop()
         self._hands_free = True
+        self._hands_free_started_at = time.monotonic()
         self._pressed_at = None
         self._last_esc_at = None
         self._bubble.show_hands_free()
+        self._max_timer.start(settings.hands_free_max_minutes * MS_PER_MINUTE)
 
     def _stop_hands_free(self) -> None:
+        if (
+            self._hands_free_started_at is not None
+            and time.monotonic() - self._hands_free_started_at < STOP_GUARD_SECONDS
+        ):
+            return
         self._stop_timer.stop()
+        self._max_timer.stop()
         self._hands_free = False
+        self._hands_free_started_at = None
         self._pressed_at = None
         self._last_esc_at = None
+        self._bubble.exit_hands_free()
         if self._session is not None:
             self._session.request_stop()
 
     def _cancel_hands_free(self) -> None:
         self._stop_timer.stop()
+        self._max_timer.stop()
         self._hands_free = False
+        self._hands_free_started_at = None
         self._pressed_at = None
         self._last_esc_at = None
         if self._session is not None:
             self._session.cancel()
-        self._bubble.hide_now()
+        self._bubble.cancel_transcript()
 
     def _flush_pending_stop(self) -> None:
         self._pressed_at = None
@@ -234,17 +255,20 @@ class LiveApp(QObject):
             self._start_session(hands_free=True)
 
     def _on_escape_pressed(self) -> None:
-        if not self._hands_free:
+        if self._session is None or not self._session.isRunning():
             return
         if settings.hands_free_cancel_mode == "single_esc":
             self._cancel_hands_free()
             return
         now = time.monotonic()
-        tap_s = settings.hands_free_double_tap_ms / 1000.0
-        if self._last_esc_at is not None and now - self._last_esc_at <= tap_s:
+        if (
+            self._last_esc_at is not None
+            and now - self._last_esc_at < ARMED_WINDOW_SECONDS
+        ):
             self._cancel_hands_free()
         else:
             self._last_esc_at = now
+            self._bubble.arm_cancel()
 
     def _on_language_locked(self, language: str) -> None:
         self._last_language = language
@@ -282,7 +306,9 @@ class LiveApp(QObject):
 
     def _clear_session(self) -> None:
         self._stop_timer.stop()
+        self._max_timer.stop()
         self._hands_free = False
+        self._hands_free_started_at = None
         self._pressed_at = None
         self._last_esc_at = None
         self._session = None
