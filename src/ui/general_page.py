@@ -168,6 +168,18 @@ class GeneralPage(QWidget):
         )
         input_card.add_row(self.hands_free_cancel_row)
 
+        self.hands_free_max_spin = QSpinBox()
+        self.hands_free_max_spin.setRange(1, 60)
+        self.hands_free_max_spin.setSuffix(" min")
+        self.hands_free_max_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.hands_free_max_spin.valueChanged.connect(self._on_changed)
+        self.hands_free_max_row = SettingRow(
+            "Maximum hands-free length",
+            "Safety stop that finishes and pastes after this duration.",
+            self.hands_free_max_spin,
+        )
+        input_card.add_row(self.hands_free_max_row)
+
         self.auto_paste_toggle = self._make_toggle()
         self.auto_paste_toggle.toggled.connect(self._on_changed)
         input_card.add_row(
@@ -393,6 +405,7 @@ class GeneralPage(QWidget):
         mode = self.hands_free_mode_combo.currentData() or "double_full"
         self.hands_free_hotkey_row.setVisible(mode == "dedicated_hotkey")
         self.hands_free_cancel_row.setVisible(mode != "off")
+        self.hands_free_max_row.setVisible(mode != "off")
 
     def _confirm_reset(self) -> None:
         reply = QMessageBox.question(
@@ -447,6 +460,7 @@ class GeneralPage(QWidget):
             self.hands_free_hotkey_row.set_status_note("")
             hf_cancel_idx = self.hands_free_cancel_combo.findData(hf["cancel_mode"])
             self.hands_free_cancel_combo.setCurrentIndex(max(hf_cancel_idx, 0))
+            self.hands_free_max_spin.setValue(int(hf.get("max_minutes", 10)))
             self._update_hands_free_visibility()
 
             self.auto_paste_toggle.setChecked(bool(draft["auto_paste"]))
@@ -491,6 +505,7 @@ class GeneralPage(QWidget):
         draft["hands_free"]["cancel_mode"] = (
             self.hands_free_cancel_combo.currentData() or "double_esc"
         )
+        draft["hands_free"]["max_minutes"] = self.hands_free_max_spin.value()
         draft["auto_paste"] = self.auto_paste_toggle.isChecked()
         draft["paste_modifiers"] = self.paste_combo.currentData() or ["ctrl"]
         draft["start_at_login"] = self.start_login_toggle.isChecked()
