@@ -64,6 +64,21 @@ class PillWidget(QWidget):
     ) -> None:
         self.controller.show(state_id, progress=progress, label=label)
 
+    def enter_hands_free(self) -> None:
+        self.controller.enter_hands_free()
+
+    def exit_hands_free(self) -> None:
+        self.controller.exit_hands_free()
+
+    def arm_cancel(self) -> None:
+        self.controller.arm_cancel()
+
+    def disarm_cancel(self) -> None:
+        self.controller.disarm_cancel()
+
+    def cancel_transcript(self) -> None:
+        self.controller.cancel_transcript()
+
     def push_rms(self, rms: float) -> None:
         self._levels.push_rms(rms)
 
@@ -96,13 +111,13 @@ class PillWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         painter.setClipPath(pill_clip_path())
 
+        now = self._clock.now()
         ctx = RenderContext(
             theme=self._theme,
             show_label=self._show_label,
             with_background=True,
             level_at=self._levels.level_at,
+            clock_seconds=now,
         )
-        self.controller.paint(
-            painter, self._clock.now(), ctx, dpr=self.devicePixelRatioF()
-        )
+        self.controller.paint(painter, now, ctx, dpr=self.devicePixelRatioF())
         painter.end()
