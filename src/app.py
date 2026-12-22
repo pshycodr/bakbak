@@ -143,10 +143,11 @@ class LiveApp(QObject):
         self._hands_free = hands_free
         self._hands_free_started_at = time.monotonic() if hands_free else None
         self._last_esc_at = None
-        self._bubble.show_invocation()
         if hands_free:
-            self._bubble.show_hands_free()
+            self._bubble.show_hands_free(immediate=True)
             self._max_timer.start(settings.hands_free_max_minutes * MS_PER_MINUTE)
+        else:
+            self._bubble.show_invocation()
         session = LiveSession(
             self._pipeline, self._recorder, fallback=self._last_language
         )
@@ -227,10 +228,11 @@ class LiveApp(QObject):
             return
         hold_ms = (time.monotonic() - self._pressed_at) * 1000.0
         tap_ms = settings.hands_free_double_tap_ms
-        if (
-            settings.hands_free_mode in ("double_full", "double_last_key")
-            and hold_ms < tap_ms
-        ):
+        can_double_full = settings.hands_free_mode == "double_full" and hold_ms < tap_ms
+        can_double_last_key = settings.hands_free_mode == "double_last_key" and (
+            hold_ms < tap_ms or self._listener.modifiers_held()
+        )
+        if can_double_full or can_double_last_key:
             self._stop_timer.start(tap_ms)
             return
         self._pressed_at = None

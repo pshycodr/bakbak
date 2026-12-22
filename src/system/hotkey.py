@@ -194,12 +194,15 @@ class HotkeyListener(QThread):
         self._last_key_released_at = None
         self._update()
 
+    def modifiers_held(self) -> bool:
+        return len(self._groups) > 1 and all(
+            group & self._held for group in self._groups[:-1]
+        )
+
     def _update(self, trigger_code: int | None = None, is_down: bool = False) -> None:
         now = self._now_fn()
         active = all(group & self._held for group in self._groups)
-        mods_held = len(self._groups) > 1 and all(
-            group & self._held for group in self._groups[:-1]
-        )
+        mods_held = self.modifiers_held()
         last_group = self._groups[-1] if self._groups else frozenset()
 
         if active and not self._active:
