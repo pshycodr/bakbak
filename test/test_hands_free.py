@@ -169,10 +169,10 @@ class TestHandsFreePillState(unittest.TestCase):
         ctrl.advance(clock["t"])
         self.assertEqual(ctrl.current_state_id, StateId.LISTENING)
 
-        ctrl.show(StateId.HANDS_FREE)
+        ctrl.enter_hands_free()
         clock["t"] = 1.0
         ctrl.advance(clock["t"])
-        self.assertEqual(ctrl.current_state_id, StateId.HANDS_FREE)
+        self.assertEqual(ctrl.current_state_id, StateId.LISTENING)
 
         img = QImage(232, 52, QImage.Format.Format_ARGB32_Premultiplied)
         painter = QPainter(img)
@@ -181,6 +181,7 @@ class TestHandsFreePillState(unittest.TestCase):
             show_label=True,
             with_background=True,
             level_at=lambda _d: 0.4,
+            clock_seconds=clock["t"],
         )
         ctrl.paint(painter, clock["t"], ctx)
         painter.end()
