@@ -37,6 +37,7 @@ function isGitHubRelease(value: unknown): value is GitHubRelease {
 }
 
 function readCachedReleases(): GitHubRelease[] | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(RELEASE_CACHE_KEY);
     if (!raw) return null;
@@ -51,6 +52,7 @@ function readCachedReleases(): GitHubRelease[] | null {
 }
 
 function writeCachedReleases(releases: GitHubRelease[]): void {
+  if (typeof window === "undefined") return;
   try {
     const payload = { cachedAt: Date.now(), releases };
     window.localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify(payload));
@@ -86,16 +88,19 @@ function parseRawRelease(raw: unknown): GitHubRelease | null {
 }
 
 export function useGitHubReleases(): UseReleasesResult {
-  const [releases, setReleases] = useState<GitHubRelease[]>(
-    () => readCachedReleases() ?? [FALLBACK_RELEASE],
-  );
-  const [isLoading, setIsLoading] = useState(() => readCachedReleases() === null);
+  const [releases, setReleases] = useState<GitHubRelease[]>([FALLBACK_RELEASE]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const controller = new AbortController();
 
     async function loadReleases(): Promise<void> {
       try {
+        const cached = readCachedReleases();
+        if (cached && cached.length > 0) {
+          setReleases(cached);
+          return;
+        }
         const response = await fetch(GITHUB_RELEASES_API_URL, {
           headers: { Accept: "application/vnd.github+json" },
           signal: controller.signal,
@@ -117,10 +122,7 @@ export function useGitHubReleases(): UseReleasesResult {
       }
     }
 
-    if (readCachedReleases() === null) {
-      void loadReleases();
-    }
-
+    void loadReleases();
     return () => controller.abort();
   }, []);
 

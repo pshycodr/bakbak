@@ -3,6 +3,12 @@ import type { ReactElement } from "react";
 import type { BrandMarkProps } from "@/types";
 import { cn } from "@/utils";
 
+const IMAGE_PIXELS = {
+  sm: 24,
+  md: 28,
+  lg: 40,
+} as const;
+
 const IMAGE_SIZE = {
   sm: "h-6 w-6",
   md: "h-7 w-7",
@@ -22,15 +28,15 @@ export function BrandMark({
   fontClass,
   className,
 }: BrandMarkProps): ReactElement {
+  const pixelSize = IMAGE_PIXELS[size];
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <img
-        src="/brand/mascot.png"
+        src="/icon.svg"
         alt=""
-        className={cn(
-          "block shrink-0 object-contain drop-shadow-[0_0_0.6px_rgba(6,22,42,0.55)]",
-          IMAGE_SIZE[size],
-        )}
+        width={pixelSize}
+        height={pixelSize}
+        className={cn("block shrink-0 object-contain", IMAGE_SIZE[size])}
         draggable={false}
       />
       <span

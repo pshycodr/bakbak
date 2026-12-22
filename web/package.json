@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build --ssr src/entryServer.tsx --outDir dist-ssr && node scripts/prerender.mjs && rm -rf dist-ssr",
     "preview": "vite preview",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",

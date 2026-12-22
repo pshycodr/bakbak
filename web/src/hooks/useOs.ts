@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 import { OS_NAMES } from "@/constants/sections";
 import type { OsId, UseOsResult } from "@/types";
 
@@ -5,24 +7,32 @@ function detectOs(): OsId {
   if (typeof navigator === "undefined") {
     return "linux";
   }
-  const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes("android") || ua.includes("iphone") || ua.includes("ipad")) {
+  const userAgent = navigator.userAgent.toLowerCase();
+  if (userAgent.includes("android") || userAgent.includes("iphone") || userAgent.includes("ipad")) {
     return "phone";
   }
-  if (ua.includes("win")) {
+  if (userAgent.includes("win")) {
     return "windows";
   }
-  if (ua.includes("mac")) {
+  if (userAgent.includes("mac")) {
     return "mac";
   }
-  if (ua.includes("linux") || ua.includes("x11")) {
+  if (userAgent.includes("linux") || userAgent.includes("x11")) {
     return "linux";
   }
   return "other";
 }
 
+function subscribe(): () => void {
+  return () => undefined;
+}
+
+function getServerSnapshot(): OsId {
+  return "linux";
+}
+
 export function useOS(): UseOsResult {
-  const os = detectOs();
+  const os = useSyncExternalStore(subscribe, detectOs, getServerSnapshot);
 
   return {
     os,
