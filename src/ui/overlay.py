@@ -136,13 +136,14 @@ class Bubble(QWidget):
         self.set_transcript(transcript)
         self._begin(StateId.LISTENING)
 
-    def show_hands_free(self) -> None:
+    def show_hands_free(self, *, immediate: bool = True) -> None:
         self._hide_timer.stop()
+        self._listen_timer.stop()
         self._recording = True
+        self._sync_geometry()
+        self.pill.enter_hands_free(immediate=immediate)
         if not self.isVisible():
-            self._listen_timer.stop()
-            self._begin(StateId.LISTENING)
-        self.pill.enter_hands_free()
+            self.show()
 
     def exit_hands_free(self) -> None:
         self.pill.exit_hands_free()

@@ -64,8 +64,8 @@ class PillWidget(QWidget):
     ) -> None:
         self.controller.show(state_id, progress=progress, label=label)
 
-    def enter_hands_free(self) -> None:
-        self.controller.enter_hands_free()
+    def enter_hands_free(self, *, immediate: bool = False) -> None:
+        self.controller.enter_hands_free(immediate=immediate)
 
     def exit_hands_free(self) -> None:
         self.controller.exit_hands_free()

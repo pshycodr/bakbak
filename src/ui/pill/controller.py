@@ -107,8 +107,22 @@ class PillController(QObject):
             cancel_seconds=None if self._cancel_at is None else now - self._cancel_at,
         )
 
-    def enter_hands_free(self) -> None:
+    def enter_hands_free(self, *, immediate: bool = False) -> None:
         now = self._now()
+        if immediate:
+            self._queue.clear()
+            self._incoming = None
+            self._current = _STATE_FACTORIES[StateId.LISTENING]()
+            self._current_started = now
+            self._progress = None
+            self._label = None
+            self._dwell_until = 0.0
+            self._settled_emitted = False
+            self._pending_enter = False
+            self._enter_at = now
+            self._exit_at = None
+            self.frame_needed.emit()
+            return
         if self._current.state_id == StateId.INVOCATION:
             self._pending_enter = True
         elif self._current.state_id == StateId.LISTENING:
