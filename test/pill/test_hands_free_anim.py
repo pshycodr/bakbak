@@ -12,6 +12,14 @@ from ui.pill.constants import PILL_H, PILL_W
 from ui.pill.context import RenderContext
 from ui.pill.controller import PillController
 from ui.pill.draw.shapes import pill_clip_path
+from ui.pill.handsfree.constants import (
+    ARMED_FADE_IN_SECONDS,
+    ARMED_TOTAL_SECONDS,
+    ARMED_WINDOW_SECONDS,
+    ENTER_SECONDS,
+    EXIT_DWELL_SECONDS,
+    EXIT_SECONDS,
+)
 from ui.pill.handsfree.frame import (
     HandsFreeFrame,
     armed_amount,
@@ -57,20 +65,20 @@ class HandsFreeAmountTests(unittest.TestCase):
     def test_hands_free_amount_enter_and_exit(self) -> None:
         self.assertEqual(hands_free_amount(None, None), 0.0)
         self.assertAlmostEqual(hands_free_amount(0.0, None), 0.0)
-        self.assertAlmostEqual(hands_free_amount(0.45, None), 1.0)
+        self.assertAlmostEqual(hands_free_amount(ENTER_SECONDS, None), 1.0)
         self.assertAlmostEqual(hands_free_amount(1.0, 0.0), 1.0)
-        self.assertAlmostEqual(hands_free_amount(1.0, 0.2), 0.5)
-        self.assertAlmostEqual(hands_free_amount(1.0, 0.4), 0.0)
+        self.assertAlmostEqual(hands_free_amount(1.0, EXIT_SECONDS / 2.0), 0.5)
+        self.assertAlmostEqual(hands_free_amount(1.0, EXIT_SECONDS), 0.0)
 
     def test_armed_amount_and_countdown(self) -> None:
         self.assertAlmostEqual(armed_amount(0.0), 0.0)
-        self.assertAlmostEqual(armed_amount(0.25), 1.0)
-        self.assertAlmostEqual(armed_amount(1.2), 1.0)
-        self.assertAlmostEqual(armed_amount(1.5), 0.0)
+        self.assertAlmostEqual(armed_amount(ARMED_FADE_IN_SECONDS), 1.0)
+        self.assertAlmostEqual(armed_amount(ARMED_WINDOW_SECONDS), 1.0)
+        self.assertAlmostEqual(armed_amount(ARMED_TOTAL_SECONDS), 0.0)
         self.assertAlmostEqual(armed_countdown(0.0), 0.0)
-        self.assertAlmostEqual(armed_countdown(0.6), 0.5)
-        self.assertAlmostEqual(armed_countdown(1.2), 1.0)
-        self.assertAlmostEqual(armed_countdown(1.5), 1.0)
+        self.assertAlmostEqual(armed_countdown(ARMED_WINDOW_SECONDS / 2.0), 0.5)
+        self.assertAlmostEqual(armed_countdown(ARMED_WINDOW_SECONDS), 1.0)
+        self.assertAlmostEqual(armed_countdown(ARMED_TOTAL_SECONDS), 1.0)
 
 
 class HandsFreeRenderTests(unittest.TestCase):
@@ -136,13 +144,24 @@ class HandsFreeControllerTests(unittest.TestCase):
         self.assertEqual(ctrl.current_state_id, StateId.LISTENING)
         self.assertFalse(ctrl.is_transitioning)
 
-        clock["t"] = 1.44
+        clock["t"] = 1.0 + EXIT_DWELL_SECONDS - 0.01
         ctrl.advance(clock["t"])
         self.assertFalse(ctrl.is_transitioning)
 
-        clock["t"] = 1.46
+        clock["t"] = 1.0 + EXIT_DWELL_SECONDS + 0.01
         ctrl.advance(clock["t"])
         self.assertTrue(ctrl.is_transitioning)
+
+    def test_immediate_enter_skips_invocation(self) -> None:
+        clock = {"t": 0.0}
+        ctrl = PillController(now_fn=lambda: clock["t"])
+        ctrl.show(StateId.INVOCATION)
+        ctrl.enter_hands_free(immediate=True)
+        self.assertEqual(ctrl.current_state_id, StateId.LISTENING)
+        frame = ctrl._build_hands_free_frame(clock["t"])
+        self.assertIsNotNone(frame)
+        assert frame is not None
+        self.assertAlmostEqual(frame.enter_seconds or 0.0, 0.0)
 
     def test_cancel_clears_queue_and_new_invocation_resets(self) -> None:
         clock = {"t": 0.0}
