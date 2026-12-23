@@ -68,6 +68,7 @@ class HotkeyListener(QThread):
 
     pressed = Signal()
     released = Signal()
+    released_with_mods = Signal(bool)
     hands_free_toggled = Signal()
     hands_free_last_key_double = Signal()
     escape_pressed = Signal()
@@ -220,15 +221,12 @@ class HotkeyListener(QThread):
                 self.hands_free_last_key_double.emit()
         elif not active and self._active:
             self._active = False
-            if (
-                self._hands_free_mode == "double_last_key"
-                and mods_held
-                and trigger_code in last_group
-                and not is_down
-            ):
+            only_last_key = mods_held and trigger_code in last_group and not is_down
+            if self._hands_free_mode == "double_last_key" and only_last_key:
                 self._last_key_released_at = now
             else:
                 self._last_key_released_at = None
+            self.released_with_mods.emit(only_last_key)
             self.released.emit()
         elif not mods_held:
             self._last_key_released_at = None
@@ -263,7 +261,7 @@ class HotkeyListener(QThread):
 
     def stop(self) -> None:
         self._stop_event.set()
-        self.wait(1000)
+        self.wait(3000)
 
     def run(self) -> None:
         if not self._devices:
