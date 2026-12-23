@@ -259,11 +259,11 @@ class LiveApp(QObject):
             return
         hold_ms = (time.monotonic() - self._pressed_at) * 1000.0
         tap_ms = settings.hands_free_double_tap_ms
-        can_double_full = settings.hands_free_mode == "double_full" and hold_ms < tap_ms
-        can_double_last_key = settings.hands_free_mode == "double_last_key" and (
-            hold_ms < tap_ms or only_last_key
+        is_double_mode = settings.hands_free_mode in (
+            "double_full",
+            "double_last_key",
         )
-        if can_double_full or can_double_last_key:
+        if is_double_mode and (hold_ms < tap_ms or only_last_key):
             self._stop_timer.start(tap_ms)
             return
         self._pressed_at = None
