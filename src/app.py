@@ -6,7 +6,7 @@ import time
 if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, QThread, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -42,6 +42,8 @@ class LiveApp(QObject):
         self._pending_hotkey_reload = False
         self._settings_window: SettingsWindow | None = None
         self._hands_free = False
+        self._stopping_session = False
+        self._retired_threads: list[QThread] = []
         self._hands_free_started_at: float | None = None
         self._pressed_at: float | None = None
         self._last_esc_at: float | None = None
@@ -58,7 +60,7 @@ class LiveApp(QObject):
     def _make_listener(self) -> HotkeyListener:
         listener = HotkeyListener()
         listener.pressed.connect(self._on_press)
-        listener.released.connect(self._on_release)
+        listener.released_with_mods.connect(self._on_release)
         listener.hands_free_toggled.connect(self._on_hands_free_hotkey)
         listener.hands_free_last_key_double.connect(self._on_hands_free_last_key_double)
         listener.escape_pressed.connect(self._on_escape_pressed)
@@ -70,12 +72,28 @@ class LiveApp(QObject):
         autostart.sync_autostart(settings.start_at_login)
         self._listener.start()
 
+    def _retire_thread(self, thread: QThread) -> None:
+        if not thread.isRunning():
+            return
+        self._retired_threads.append(thread)
+        thread.finished.connect(
+            lambda t=thread: (
+                self._retired_threads.remove(t) if t in self._retired_threads else None
+            )
+        )
+
     def stop(self) -> None:
+        self._stop_timer.stop()
+        self._max_timer.stop()
         if self._session is not None:
+            self._stopping_session = True
             self._session.cancel()
-            self._session.wait(2000)
+            if not self._session.wait(5000):
+                self._session.wait()
         self._recorder.stop_array()
         self._listener.stop()
+        if self._listener.isRunning():
+            self._retire_thread(self._listener)
         if self._settings_window is not None:
             self._settings_window.allow_close()
             self._settings_window.close()
@@ -94,7 +112,10 @@ class LiveApp(QObject):
             self._settings_window.open_models_page()
 
     def _reload_hotkey_listener(self) -> None:
-        self._listener.stop()
+        old = self._listener
+        old.stop()
+        if old.isRunning():
+            self._retire_thread(old)
         self._listener = self._make_listener()
         self._listener.start()
         self._pending_hotkey_reload = False
@@ -141,6 +162,7 @@ class LiveApp(QObject):
             return False
 
         self._hands_free = hands_free
+        self._stopping_session = False
         self._hands_free_started_at = time.monotonic() if hands_free else None
         self._last_esc_at = None
         if hands_free:
@@ -180,6 +202,7 @@ class LiveApp(QObject):
         self._stop_timer.stop()
         self._max_timer.stop()
         self._hands_free = False
+        self._stopping_session = True
         self._hands_free_started_at = None
         self._pressed_at = None
         self._last_esc_at = None
@@ -191,6 +214,7 @@ class LiveApp(QObject):
         self._stop_timer.stop()
         self._max_timer.stop()
         self._hands_free = False
+        self._stopping_session = True
         self._hands_free_started_at = None
         self._pressed_at = None
         self._last_esc_at = None
@@ -200,16 +224,23 @@ class LiveApp(QObject):
 
     def _flush_pending_stop(self) -> None:
         self._pressed_at = None
-        if not self._hands_free and self._session is not None:
+        if (
+            not self._hands_free
+            and not self._stopping_session
+            and self._session is not None
+        ):
+            self._stopping_session = True
             self._session.request_stop()
 
     def _on_press(self) -> None:
+        if self._stopping_session:
+            return
         if self._hands_free:
             self._stop_hands_free()
             return
         if (
             self._stop_timer.isActive()
-            and settings.hands_free_mode == "double_full"
+            and settings.hands_free_mode in ("double_full", "double_last_key")
             and self._session is not None
             and self._session.isRunning()
         ):
@@ -220,8 +251,8 @@ class LiveApp(QObject):
         if self._start_session(hands_free=False):
             self._pressed_at = time.monotonic()
 
-    def _on_release(self) -> None:
-        if self._hands_free or self._pressed_at is None:
+    def _on_release(self, only_last_key: bool = False) -> None:
+        if self._hands_free or self._stopping_session or self._pressed_at is None:
             return
         if self._session is None:
             self._pressed_at = None
@@ -230,16 +261,21 @@ class LiveApp(QObject):
         tap_ms = settings.hands_free_double_tap_ms
         can_double_full = settings.hands_free_mode == "double_full" and hold_ms < tap_ms
         can_double_last_key = settings.hands_free_mode == "double_last_key" and (
-            hold_ms < tap_ms or self._listener.modifiers_held()
+            hold_ms < tap_ms or only_last_key
         )
         if can_double_full or can_double_last_key:
             self._stop_timer.start(tap_ms)
             return
         self._pressed_at = None
+        self._stopping_session = True
         self._session.request_stop()
 
     def _on_hands_free_last_key_double(self) -> None:
-        if settings.hands_free_mode != "double_last_key":
+        if (
+            settings.hands_free_mode != "double_last_key"
+            or self._stopping_session
+            or self._hands_free
+        ):
             return
         if self._session is not None and self._session.isRunning():
             self._enable_hands_free()
@@ -247,7 +283,7 @@ class LiveApp(QObject):
             self._start_session(hands_free=True)
 
     def _on_hands_free_hotkey(self) -> None:
-        if settings.hands_free_mode != "dedicated_hotkey":
+        if settings.hands_free_mode != "dedicated_hotkey" or self._stopping_session:
             return
         if self._hands_free:
             self._stop_hands_free()
@@ -310,6 +346,7 @@ class LiveApp(QObject):
         self._stop_timer.stop()
         self._max_timer.stop()
         self._hands_free = False
+        self._stopping_session = False
         self._hands_free_started_at = None
         self._pressed_at = None
         self._last_esc_at = None
