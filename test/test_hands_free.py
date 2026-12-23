@@ -86,8 +86,10 @@ class TestHandsFreeHotkeyListener(unittest.TestCase):
         )
 
         events: list[str] = []
+        rel_mods: list[bool] = []
         listener.pressed.connect(lambda: events.append("pressed"))
         listener.released.connect(lambda: events.append("released"))
+        listener.released_with_mods.connect(rel_mods.append)
         listener.hands_free_last_key_double.connect(lambda: events.append("hf_double"))
         listener.escape_pressed.connect(lambda: events.append("esc"))
 
@@ -103,6 +105,10 @@ class TestHandsFreeHotkeyListener(unittest.TestCase):
         send(ecodes.KEY_SPACE, 0, 0.1)
         send(ecodes.KEY_SPACE, 1, 0.15)
         self.assertEqual(events, ["pressed", "released", "pressed", "hf_double"])
+        self.assertEqual(rel_mods, [True])
+
+        send(ecodes.KEY_LEFTALT, 0, 0.1)
+        self.assertEqual(rel_mods, [True, False])
 
         send(ecodes.KEY_ESC, 1, 0.1)
         self.assertEqual(events[-1], "esc")
