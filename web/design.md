@@ -175,6 +175,8 @@ Defined in [`src/constants/motion.ts`](src/constants/motion.ts) and [`src/styles
 - **Performance & Accessibility Guards**:
   - Animate GPU-composited properties only (`transform`, `opacity`, `filter`).
   - Gate hover states behind `@media (hover: hover) and (pointer: fine)`.
+  - Never shrink a button on `:hover`; reserve `scale(0.95-0.97)` strictly for `:active` press feedback so hover clarifies/lifts and press compresses.
+  - Define `border-radius` on the resting card rule, never only inside `:hover`, so background fills never snap corners on pointer entry.
   - Honor `prefers-reduced-motion: reduce` in both JS (`usePrefersReducedMotion`) and CSS (`index.css`).
 
 ---

@@ -137,11 +137,13 @@
   color: inherit;
   opacity: 0.72;
   transition:
-    opacity 0.15s ease,
-    color 0.15s ease;
+    opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.footer-link:hover {
-  opacity: 1;
-  color: var(--color-mint);
+@media (hover: hover) and (pointer: fine) {
+  .footer-link:hover {
+    opacity: 1;
+    color: var(--color-mint);
+  }
 }
