@@ -4,7 +4,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QComboBox,
-    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -31,6 +30,7 @@ from ui.onboarding.constants.tokens import (
     COLOR_MUTED,
     COLOR_WHITE,
 )
+from ui.onboarding.utils.folder_picker import pick_folder
 from ui.onboarding.utils.fonts import body_font, display_font
 from ui.onboarding.utils.formatting import (
     contract_home_path,
@@ -217,9 +217,7 @@ class LanguagesPage(QWidget):
             return
         data = self.folder_combo.itemData(index)
         if data == _CHOOSE_FOLDER_DATA:
-            chosen = QFileDialog.getExistingDirectory(
-                self, "Choose model folder", self._models_dir
-            )
+            chosen = pick_folder("Choose model folder", self._models_dir, self)
             if chosen:
                 self._models_dir = chosen
             self._populate_folder_combo(self._models_dir)

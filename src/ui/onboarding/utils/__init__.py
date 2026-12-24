@@ -1,3 +1,4 @@
+from ui.onboarding.utils.folder_picker import pick_folder
 from ui.onboarding.utils.fonts import (
     body_font,
     display_font,
@@ -28,6 +29,7 @@ __all__ = [
     "load_onboarding_registry",
     "missing_required_entries",
     "ordered_selected_languages",
+    "pick_folder",
     "resolve_required_entries",
     "script_font",
 ]

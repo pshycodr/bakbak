@@ -123,6 +123,7 @@ APP_MODULES = (
     "ui.onboarding.types",
     "ui.onboarding.types.models",
     "ui.onboarding.utils",
+    "ui.onboarding.utils.folder_picker",
     "ui.onboarding.utils.fonts",
     "ui.onboarding.utils.formatting",
     "ui.onboarding.welcome",
