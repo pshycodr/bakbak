@@ -1,0 +1,96 @@
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QLabel, QWidget
+
+from ui.onboarding.constants.languages import LANGUAGE_OPTIONS
+from ui.onboarding.constants.tokens import (
+    CANVAS_HEIGHT,
+    CANVAS_WIDTH,
+    COLOR_INK,
+    COLOR_MUTED,
+    PILL_CYCLE_MS,
+)
+from ui.onboarding.utils.fonts import body_font, display_font
+from ui.onboarding.widgets.chunky_button import ChunkyButton
+from ui.onboarding.widgets.mascot import MascotWidget
+from ui.onboarding.widgets.pill_ring import PillRing
+from ui.onboarding.widgets.rotating_word import RotatingWord
+
+
+class WelcomePage(QWidget):
+    next_requested = Signal()
+
+    def __init__(
+        self,
+        *,
+        reduce_motion: bool = False,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setFixedSize(CANVAS_WIDTH, CANVAS_HEIGHT)
+        self._reduce_motion = reduce_motion
+        self._active_index = 0
+
+        self.pill_ring = PillRing(self)
+        self.pill_ring.pill_clicked.connect(self._on_pill_clicked)
+
+        self.mascot = MascotWidget(
+            160, self, is_happy=True, reduce_motion=reduce_motion
+        )
+        self.mascot.move(400 - 16, 92 - 26)
+
+        self.title = QLabel("Welcome to", self)
+        self.title.setFont(display_font(34, QFont.Weight.ExtraBold))
+        self.title.setStyleSheet(f"color: {COLOR_INK};")
+        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.title.setGeometry(210, 260, 540, 48)
+
+        first = LANGUAGE_OPTIONS[0]
+        self.rotating_word = RotatingWord(first.word, first.font_key, self)
+        self.rotating_word.move(210, 315)
+
+        self.subtitle = QLabel("You talk. It types. All on your computer.", self)
+        self.subtitle.setFont(body_font(16, QFont.Weight.DemiBold))
+        self.subtitle.setStyleSheet(f"color: {COLOR_MUTED};")
+        self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.subtitle.setGeometry(200, 435, 560, 28)
+
+        self.start_button = ChunkyButton("Say hello back", self, is_green=True)
+        self.start_button.setGeometry(399, 475, 163, 52)
+        self.start_button.clicked.connect(self.next_requested.emit)
+
+        self._cycle_timer = QTimer(self)
+        self._cycle_timer.setInterval(PILL_CYCLE_MS)
+        self._cycle_timer.timeout.connect(self._advance_language)
+
+        self.pill_ring.set_active_index(0, instant=True)
+
+    def set_reduce_motion(self, *, reduce_motion: bool) -> None:
+        self._reduce_motion = reduce_motion
+        self.mascot.set_reduce_motion(reduce_motion=reduce_motion)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._cycle_timer.start()
+
+    def hideEvent(self, event) -> None:
+        self._cycle_timer.stop()
+        super().hideEvent(event)
+
+    def _on_pill_clicked(self, index: int) -> None:
+        self._select_language(index)
+        self._cycle_timer.start()
+
+    def _advance_language(self) -> None:
+        next_index = (self._active_index + 1) % len(LANGUAGE_OPTIONS)
+        self._select_language(next_index)
+
+    def _select_language(self, index: int) -> None:
+        if index == self._active_index:
+            return
+        self._active_index = index
+        option = LANGUAGE_OPTIONS[index]
+        self.pill_ring.set_active_index(index, instant=self._reduce_motion)
+        self.rotating_word.transition_to(
+            option.word, option.font_key, reduce_motion=self._reduce_motion
+        )
