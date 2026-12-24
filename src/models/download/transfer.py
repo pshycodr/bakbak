@@ -102,9 +102,10 @@ class ModelTransfer(QObject):
             if p is not None and p.exists():
                 p.unlink(missing_ok=True)
 
-    def _fail(self, message: str) -> None:
+    def _fail(self, message: str, *, keep_part: bool = False) -> None:
         self._close_fp()
-        self._cleanup_current_part()
+        if not keep_part:
+            self._cleanup_current_part()
         self.state_changed.emit(self.entry.id, "failed", message)
         self.finished.emit(self.entry.id, False, message)
 
@@ -259,7 +260,11 @@ class ModelTransfer(QObject):
             isinstance(status, int) and status >= 400
         ):
             msg = f"HTTP {status}: {err_str}" if isinstance(status, int) else err_str
-            self._fail(msg)
+            is_http_client_error = isinstance(status, int) and 400 <= status < 500
+            is_resumable = (
+                err != QNetworkReply.NetworkError.NoError and not is_http_client_error
+            ) or (isinstance(status, int) and status >= 500)
+            self._fail(msg, keep_part=is_resumable)
             return
         mf = self.entry.files[self._file_idx]
         assert self._cur_part is not None

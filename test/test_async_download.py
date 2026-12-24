@@ -233,3 +233,30 @@ class AsyncDownloadTests(unittest.TestCase):
             self.assertTrue(cancelled)
             self.assertEqual(mgr.state_of(entry), "not_installed")
             self.assertEqual(list(root.rglob("*.part")), [])
+
+    def test_network_error_preserves_part_and_meta(self) -> None:
+        payload = b"partial-weights-" * 200
+        entry = _make_entry("m-net", "net.bin", payload)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / f"m-net@{'a' * 40}"
+            dest.mkdir(parents=True)
+            part = dest / "net.bin.part"
+            meta = dest / "net.bin.part.meta.json"
+            url = f"http://127.0.0.1:1/test/repo/resolve/{'a' * 40}/net.bin"
+            part.write_bytes(payload[:500])
+            meta.write_text(
+                json.dumps({"url": url, "size": len(payload)}),
+                encoding="utf-8",
+            )
+            mgr = AsyncDownloadManager(
+                root,
+                base_url="http://127.0.0.1:1",
+                extra_hosts=("127.0.0.1",),
+            )
+            mgr.enqueue(entry)
+            _run_until_finished(mgr)
+            self.assertEqual(mgr.state_of(entry), "failed")
+            self.assertTrue(part.is_file())
+            self.assertTrue(meta.is_file())
+            self.assertEqual(part.stat().st_size, 500)
