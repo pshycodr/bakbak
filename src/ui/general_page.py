@@ -180,6 +180,19 @@ class GeneralPage(QWidget):
         )
         input_card.add_row(self.hands_free_max_row)
 
+        self.hands_free_tap_spin = QSpinBox()
+        self.hands_free_tap_spin.setRange(150, 1000)
+        self.hands_free_tap_spin.setSingleStep(50)
+        self.hands_free_tap_spin.setSuffix(" ms")
+        self.hands_free_tap_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.hands_free_tap_spin.valueChanged.connect(self._on_changed)
+        self.hands_free_tap_row = SettingRow(
+            "Double-tap window",
+            "Maximum gap between taps to enter hands-free mode.",
+            self.hands_free_tap_spin,
+        )
+        input_card.add_row(self.hands_free_tap_row)
+
         self.auto_paste_toggle = self._make_toggle()
         self.auto_paste_toggle.toggled.connect(self._on_changed)
         input_card.add_row(
@@ -406,6 +419,7 @@ class GeneralPage(QWidget):
         self.hands_free_hotkey_row.setVisible(mode == "dedicated_hotkey")
         self.hands_free_cancel_row.setVisible(mode != "off")
         self.hands_free_max_row.setVisible(mode != "off")
+        self.hands_free_tap_row.setVisible(mode in ("double_full", "double_last_key"))
 
     def _confirm_reset(self) -> None:
         reply = QMessageBox.question(
@@ -461,6 +475,7 @@ class GeneralPage(QWidget):
             hf_cancel_idx = self.hands_free_cancel_combo.findData(hf["cancel_mode"])
             self.hands_free_cancel_combo.setCurrentIndex(max(hf_cancel_idx, 0))
             self.hands_free_max_spin.setValue(int(hf.get("max_minutes", 10)))
+            self.hands_free_tap_spin.setValue(int(hf.get("double_tap_ms", 400)))
             self._update_hands_free_visibility()
 
             self.auto_paste_toggle.setChecked(bool(draft["auto_paste"]))
@@ -506,6 +521,7 @@ class GeneralPage(QWidget):
             self.hands_free_cancel_combo.currentData() or "double_esc"
         )
         draft["hands_free"]["max_minutes"] = self.hands_free_max_spin.value()
+        draft["hands_free"]["double_tap_ms"] = self.hands_free_tap_spin.value()
         draft["auto_paste"] = self.auto_paste_toggle.isChecked()
         draft["paste_modifiers"] = self.paste_combo.currentData() or ["ctrl"]
         draft["start_at_login"] = self.start_login_toggle.isChecked()
