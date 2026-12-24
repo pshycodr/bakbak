@@ -82,9 +82,21 @@ class LanguageCard(QWidget):
         self._hover_anim.setEndValue(target)
         self._hover_anim.start()
 
-    def mouseReleaseEvent(self, event) -> None:
+    def mousePressEvent(self, event) -> None:
         if self.isEnabled() and event.button() == Qt.MouseButton.LeftButton:
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if (
+            self.isEnabled()
+            and event.button() == Qt.MouseButton.LeftButton
+            and self.rect().contains(event.position().toPoint())
+        ):
             self.toggled.emit(self.option.code)
+            event.accept()
+            return
         super().mouseReleaseEvent(event)
 
     def paintEvent(self, _event: QPaintEvent) -> None:

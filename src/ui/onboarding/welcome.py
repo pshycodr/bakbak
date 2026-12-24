@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtGui import QFont, QFontMetrics
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ui.onboarding.constants.languages import LANGUAGE_OPTIONS
 from ui.onboarding.constants.tokens import (
@@ -10,7 +10,7 @@ from ui.onboarding.constants.tokens import (
     COLOR_MUTED,
     PILL_CYCLE_MS,
 )
-from ui.onboarding.utils.fonts import body_font, display_font
+from ui.onboarding.utils.fonts import body_font, display_font, script_font
 from ui.onboarding.widgets.chunky_button import ChunkyButton
 from ui.onboarding.widgets.mascot import MascotWidget
 from ui.onboarding.widgets.pill_ring import PillRing
@@ -37,26 +37,41 @@ class WelcomePage(QWidget):
         self.mascot = MascotWidget(
             160, self, is_happy=True, reduce_motion=reduce_motion
         )
-        self.mascot.move(400 - 16, 92 - 26)
+        self.mascot.move(400 - 16, 128)
 
-        self.title = QLabel("Welcome to", self)
-        self.title.setFont(display_font(34, QFont.Weight.ExtraBold))
+        self._headline_row = QWidget(self)
+        self._headline_row.setGeometry(140, 314, 680, 84)
+        self._headline_row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row = QHBoxLayout(self._headline_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(12)
+        row.addStretch(1)
+
+        self.title = QLabel("Welcome to", self._headline_row)
+        self.title.setFont(display_font(36, QFont.Weight.ExtraBold))
         self.title.setStyleSheet(f"color: {COLOR_INK};")
-        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.title.setGeometry(210, 260, 540, 48)
+        self.title.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.title.setFixedHeight(84)
+        row.addWidget(self.title, 0, Qt.AlignmentFlag.AlignVCenter)
 
         first = LANGUAGE_OPTIONS[0]
-        self.rotating_word = RotatingWord(first.word, first.font_key, self)
-        self.rotating_word.move(210, 315)
+        self.rotating_word = RotatingWord(
+            first.word, first.font_key, self._headline_row
+        )
+        self._resize_word_slot(first.word, first.font_key)
+        row.addWidget(self.rotating_word, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addStretch(1)
 
         self.subtitle = QLabel("You talk. It types. All on your computer.", self)
         self.subtitle.setFont(body_font(16, QFont.Weight.DemiBold))
         self.subtitle.setStyleSheet(f"color: {COLOR_MUTED};")
         self.subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.subtitle.setGeometry(200, 435, 560, 28)
+        self.subtitle.setGeometry(200, 412, 560, 28)
 
         self.start_button = ChunkyButton("Say hello back", self, is_green=True)
-        self.start_button.setGeometry(399, 475, 163, 52)
+        self.start_button.setGeometry(399, 456, 163, 52)
         self.start_button.clicked.connect(self.next_requested.emit)
 
         self._cycle_timer = QTimer(self)
@@ -64,6 +79,13 @@ class WelcomePage(QWidget):
         self._cycle_timer.timeout.connect(self._advance_language)
 
         self.pill_ring.set_active_index(0, instant=True)
+
+    def _resize_word_slot(self, word: str, font_key: str) -> None:
+        font = script_font(
+            font_key, 56, QFont.Weight.ExtraBold, letter_spacing_em=-0.03
+        )
+        width = max(120, min(270, QFontMetrics(font).horizontalAdvance(word) + 18))
+        self.rotating_word.setFixedWidth(width)
 
     def set_reduce_motion(self, *, reduce_motion: bool) -> None:
         self._reduce_motion = reduce_motion
@@ -90,6 +112,7 @@ class WelcomePage(QWidget):
             return
         self._active_index = index
         option = LANGUAGE_OPTIONS[index]
+        self._resize_word_slot(option.word, option.font_key)
         self.pill_ring.set_active_index(index, instant=self._reduce_motion)
         self.rotating_word.transition_to(
             option.word, option.font_key, reduce_motion=self._reduce_motion

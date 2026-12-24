@@ -14,7 +14,6 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from constants.settings import settings
-from models.download.storage import resolve_model_dir
 from schemas.models import RegistryEntry
 from ui.onboarding.constants.game import GAME_HEIGHT, GAME_WIDTH
 from ui.onboarding.constants.languages import (
@@ -47,6 +46,7 @@ from ui.onboarding.utils.fonts import display_font
 from ui.onboarding.utils.formatting import (
     contract_home_path,
     format_hotkey_label,
+    is_model_in_dir,
 )
 from ui.onboarding.widgets.chunky_button import ChunkyButton
 
@@ -215,7 +215,7 @@ class DownloadPage(QWidget):
         for idx, entry in enumerate(required_entries, start=1):
             short_id = REGISTRY_TO_SHORT_ID.get(entry.id, entry.id)
             display = MODEL_DISPLAY_BY_SHORT_ID.get(short_id)
-            installed = already_done or resolve_model_dir(models_dir, entry) is not None
+            installed = already_done or is_model_in_dir(models_dir, entry)
             state: RowState = "installed" if installed else "queued"
             snap = RowSnapshot(
                 model_id=short_id,

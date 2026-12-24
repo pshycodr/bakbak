@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
 from constants.settings import settings
 from constants.validation import ConfigValidation
 from models.download.manager import AsyncDownloadManager
-from models.download.storage import resolve_model_dir
 from schemas.models import RegistryEntry
 from ui.onboarding.constants.tokens import (
     CANVAS_HEIGHT,
@@ -29,6 +28,7 @@ from ui.onboarding.download import DownloadPage
 from ui.onboarding.languages import LanguagesPage
 from ui.onboarding.utils.fonts import load_onboarding_fonts
 from ui.onboarding.utils.formatting import (
+    is_model_in_dir,
     load_onboarding_registry,
     missing_required_entries,
     resolve_required_entries,
@@ -187,7 +187,7 @@ class SetupWizard(QWidget):
         missing = [
             entry
             for entry in self._required_entries
-            if resolve_model_dir(models_dir, entry) is None
+            if not is_model_in_dir(models_dir, entry)
         ]
         if not missing:
             self._mark_setup_done()
@@ -225,8 +225,7 @@ class SetupWizard(QWidget):
             return
         models_dir = Path(str(self._draft["models"]["dir"])).expanduser()
         all_ok = all(
-            resolve_model_dir(models_dir, entry) is not None
-            for entry in self._required_entries
+            is_model_in_dir(models_dir, entry) for entry in self._required_entries
         )
         if all_ok:
             self._mark_setup_done()

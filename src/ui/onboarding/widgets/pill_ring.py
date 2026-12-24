@@ -104,12 +104,23 @@ class LanguagePill(QWidget):
             float(self.pill_height),
         )
 
+    def mousePressEvent(self, event) -> None:
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self.pill_body_rect().contains(event.position())
+        ):
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
     def mouseReleaseEvent(self, event) -> None:
         if (
             event.button() == Qt.MouseButton.LeftButton
             and self.pill_body_rect().contains(event.position())
         ):
             self.clicked.emit(self.index)
+            event.accept()
+            return
         super().mouseReleaseEvent(event)
 
     def paintEvent(self, _event: QPaintEvent) -> None:

@@ -18,12 +18,12 @@ def _render_word_pixmap(text: str, font_key: str, width: int, height: int) -> QP
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-    font = script_font(font_key, 76, QFont.Weight.ExtraBold, letter_spacing_em=-0.04)
+    font = script_font(font_key, 56, QFont.Weight.ExtraBold, letter_spacing_em=-0.03)
     painter.setFont(font)
     painter.setPen(QColor(COLOR_INK))
     painter.drawText(
         QRectF(0.0, 0.0, float(width), float(height)),
-        Qt.AlignmentFlag.AlignCenter,
+        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
         text,
     )
     painter.end()
@@ -57,8 +57,8 @@ class RotatingWord(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self._width = 540
-        self._height = 112
+        self._width = 270
+        self._height = 84
         self.setFixedSize(self._width, self._height)
         self._text = initial_text
         self._font_key = initial_font_key

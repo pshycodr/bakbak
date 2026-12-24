@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from models.download.storage import resolve_model_dir
+from models.download.storage import detect_hf_cache, is_entry_installed
 from models.registry import index_registry, load_registry
 from schemas.models import RegistryEntry
 from ui.onboarding.constants.languages import (
@@ -81,10 +81,17 @@ def resolve_required_entries(
     ]
 
 
+def is_model_in_dir(models_dir: Path, entry: RegistryEntry) -> bool:
+    return (
+        is_entry_installed(models_dir, entry)
+        or detect_hf_cache(entry, [models_dir]) is not None
+    )
+
+
 def missing_required_entries(
     models_dir: Path,
     required_short_ids: tuple[str, ...],
     registry_map: dict[str, RegistryEntry],
 ) -> list[RegistryEntry]:
     required = resolve_required_entries(required_short_ids, registry_map)
-    return [entry for entry in required if resolve_model_dir(models_dir, entry) is None]
+    return [entry for entry in required if not is_model_in_dir(models_dir, entry)]
