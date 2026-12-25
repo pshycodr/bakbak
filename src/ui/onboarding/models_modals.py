@@ -13,6 +13,7 @@ from ui.onboarding.constants.tokens import (
     COLOR_WHITE,
 )
 from ui.onboarding.utils.fonts import body_font, display_font
+from ui.onboarding.utils.formatting import format_size_mb_gb
 from ui.onboarding.utils.model_helpers import format_language_list
 from ui.onboarding.widgets.chunky_button import ChunkyButton
 
@@ -246,3 +247,58 @@ class FormatterChoiceModal(_ModalBackdrop):
         buttons.addWidget(self.add_btn)
         buttons.addStretch(1)
         col.addLayout(buttons)
+
+
+class CancelDownloadModal(_ModalBackdrop):
+    keep_clicked = Signal()
+    confirm_clicked = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.card = _ModalCard(self)
+        self.card.setGeometry(240, 224, 480, 232)
+
+        col = QVBoxLayout(self.card)
+        col.setContentsMargins(28, 26, 28, 30)
+        col.setSpacing(10)
+
+        title = QLabel("Cancel download?", self.card)
+        title.setFont(display_font(26, QFont.Weight.ExtraBold))
+        title.setStyleSheet(f"color: {COLOR_INK};")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        col.addWidget(title)
+
+        self._body = QLabel(self.card)
+        self._body.setFont(body_font(14, QFont.Weight.DemiBold))
+        self._body.setStyleSheet(f"color: {COLOR_MUTED};")
+        self._body.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._body.setWordWrap(True)
+        col.addWidget(self._body)
+        col.addStretch(1)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(14)
+        buttons.addStretch(1)
+        self.keep_btn = ChunkyButton("Keep downloading", self.card)
+        self.keep_btn.clicked.connect(self.keep_clicked.emit)
+        self.confirm_btn = ChunkyButton("Cancel download", self.card, is_danger=True)
+        self.confirm_btn.clicked.connect(self.confirm_clicked.emit)
+        buttons.addWidget(self.keep_btn)
+        buttons.addWidget(self.confirm_btn)
+        buttons.addStretch(1)
+        col.addLayout(buttons)
+
+    def show_for_bytes(self, done_bytes: int) -> None:
+        if done_bytes >= 1024 * 1024:
+            text = (
+                f"{format_size_mb_gb(done_bytes)} downloaded so far will be deleted. "
+                "You'll need to start over if you go back."
+            )
+        else:
+            text = (
+                "Progress from this download will be deleted. "
+                "You'll need to start over if you go back."
+            )
+        self._body.setText(text)
+        self.show()
+        self.raise_()

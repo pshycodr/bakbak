@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QPushButton, QWidget
 
 from ui.onboarding.constants.tokens import (
     BUTTON_PRESS_MS,
+    COLOR_ERROR,
     COLOR_GREEN,
     COLOR_INK,
     COLOR_WHITE,
@@ -18,11 +19,13 @@ class ChunkyButton(QPushButton):
         parent: QWidget | None = None,
         *,
         is_green: bool = False,
+        is_danger: bool = False,
         is_small: bool = False,
         has_gamepad_icon: bool = False,
     ) -> None:
         super().__init__(text, parent)
         self._is_green = is_green
+        self._is_danger = is_danger
         self._is_small = is_small
         self._has_gamepad_icon = has_gamepad_icon
         self._press_t = 0.0
@@ -86,7 +89,15 @@ class ChunkyButton(QPushButton):
         shadow_rect = QRectF(half, half + shift + shadow, face_w, face_h)
 
         ink = QColor(COLOR_INK)
-        fill = QColor(COLOR_GREEN if self._is_green else COLOR_WHITE)
+        if self._is_danger:
+            fill = QColor(COLOR_ERROR)
+            text_color = QColor(COLOR_WHITE)
+        elif self._is_green:
+            fill = QColor(COLOR_GREEN)
+            text_color = ink
+        else:
+            fill = QColor(COLOR_WHITE)
+            text_color = ink
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(ink)
@@ -96,7 +107,7 @@ class ChunkyButton(QPushButton):
         painter.setPen(QPen(ink, border))
         painter.drawRoundedRect(face_rect, self._radius, self._radius)
 
-        painter.setPen(ink)
+        painter.setPen(text_color)
         painter.setFont(self.font())
         if self._has_gamepad_icon:
             fm = painter.fontMetrics()

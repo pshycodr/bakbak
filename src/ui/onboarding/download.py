@@ -10,7 +10,7 @@ from PySide6.QtCore import (
     QTimer,
     Signal,
 )
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QKeyEvent
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from constants.settings import settings
@@ -39,6 +39,7 @@ from ui.onboarding.constants.tokens import (
 from ui.onboarding.download_full import FullProgressPanel
 from ui.onboarding.download_mini import MiniProgressPanel
 from ui.onboarding.download_overlays import PopupOverlay, ReadyCard
+from ui.onboarding.models_modals import CancelDownloadModal
 from ui.onboarding.progress import ProgressTracker
 from ui.onboarding.runner_view import RunnerView
 from ui.onboarding.types.models import ProgressSnapshot, RowSnapshot, RowState
@@ -100,7 +101,7 @@ class DownloadPage(QWidget):
         )
 
         self.full_view = FullProgressPanel(self.panel)
-        self.full_view.cancel_clicked.connect(self.cancel_requested.emit)
+        self.full_view.cancel_clicked.connect(self._on_cancel_clicked)
         self.full_view.back_clicked.connect(self.back_requested.emit)
         self.full_view.play_clicked.connect(self._enter_game_mode)
         self.full_view.retry_clicked.connect(self.retry_requested.emit)
@@ -120,6 +121,11 @@ class DownloadPage(QWidget):
         self.ready_card.keep_playing_clicked.connect(self._resume_game_from_ready)
         self.ready_card.start_clicked.connect(self.finish_requested.emit)
         self.ready_card.hide()
+
+        self.cancel_modal = CancelDownloadModal(self)
+        self.cancel_modal.dismissed.connect(self.cancel_modal.hide)
+        self.cancel_modal.keep_clicked.connect(self.cancel_modal.hide)
+        self.cancel_modal.confirm_clicked.connect(self._on_cancel_confirmed)
 
         self._sample_timer = QTimer(self)
         self._sample_timer.setInterval(SPEED_SAMPLE_MS)
@@ -203,6 +209,7 @@ class DownloadPage(QWidget):
         self.controls_row.hide()
         self.popup.hide()
         self.ready_card.hide()
+        self.cancel_modal.hide()
         self.full_view.set_session_mode(
             already_done=already_done,
             savedir_text=f"Saving to {contract_home_path(models_dir)}",
@@ -428,6 +435,23 @@ class DownloadPage(QWidget):
         self._game_start_timer.stop()
         self._panel_swap_timer.stop()
         self._panel_anim.stop()
+
+    def _on_cancel_clicked(self) -> None:
+        if self._is_finished:
+            self.cancel_requested.emit()
+            return
+        self.cancel_modal.show_for_bytes(self._tracker.total_done())
+
+    def _on_cancel_confirmed(self) -> None:
+        self.cancel_modal.hide()
+        self.cancel_requested.emit()
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Escape and self.cancel_modal.isVisible():
+            self.cancel_modal.hide()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def shutdown(self) -> None:
         self._stop_all_timers()
