@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from constants.settings import settings
 from constants.validation import ConfigValidation
 from models.download.manager import AsyncDownloadManager
+from models.registry import load_registry
 from schemas.models import RegistryEntry
 from ui.onboarding.constants.tokens import (
     CANVAS_HEIGHT,
@@ -26,13 +27,13 @@ from ui.onboarding.constants.tokens import (
 )
 from ui.onboarding.download import DownloadPage
 from ui.onboarding.languages import LanguagesPage
+from ui.onboarding.models_page import ModelsPage
 from ui.onboarding.utils.fonts import load_onboarding_fonts
 from ui.onboarding.utils.formatting import (
     is_model_in_dir,
     load_onboarding_registry,
-    missing_required_entries,
-    resolve_required_entries,
 )
+from ui.onboarding.utils.model_helpers import compute_role_picks
 from ui.onboarding.welcome import WelcomePage
 
 
@@ -51,6 +52,7 @@ class SetupWizard(QWidget):
         self._downloader = downloader
         self._draft: dict[str, Any] = settings.snapshot()
         self._registry_map: dict[str, RegistryEntry] = load_onboarding_registry()
+        self._all_entries: list[RegistryEntry] = load_registry()
         self._required_entries: list[RegistryEntry] = []
         self._retry_attempt = 0
         self._session_active = False
@@ -80,22 +82,28 @@ class SetupWizard(QWidget):
         reduce_motion = settings.reduce_motion
         self.welcome_page = WelcomePage(reduce_motion=reduce_motion, parent=self.stack)
         self.languages_page = LanguagesPage(self._registry_map, parent=self.stack)
+        self.models_page = ModelsPage(
+            self._all_entries, reduce_motion=reduce_motion, parent=self.stack
+        )
         self.download_page = DownloadPage(
             reduce_motion=reduce_motion, parent=self.stack
         )
 
         self.stack.addWidget(self.welcome_page)
         self.stack.addWidget(self.languages_page)
+        self.stack.addWidget(self.models_page)
         self.stack.addWidget(self.download_page)
 
         self.welcome_page.next_requested.connect(self._go_to_languages)
         self.languages_page.back_requested.connect(
             lambda: self.stack.setCurrentIndex(0)
         )
-        self.languages_page.download_requested.connect(self._start_download)
+        self.languages_page.download_requested.connect(self._go_to_models)
+        self.models_page.back_requested.connect(self._go_to_languages)
+        self.models_page.proceed_requested.connect(self._start_download)
 
         self.download_page.cancel_requested.connect(self._cancel_and_back)
-        self.download_page.back_requested.connect(self._go_to_languages)
+        self.download_page.back_requested.connect(self._back_to_models)
         self.download_page.retry_requested.connect(self._retry_missing)
         self.download_page.finish_requested.connect(self._on_finish_clicked)
         self.download_page.hard_failure_occurred.connect(self._on_hard_failure)
@@ -111,7 +119,6 @@ class SetupWizard(QWidget):
         self._fit_canvas()
 
     def set_theme(self, _theme: dict[str, str]) -> None:
-        # Onboarding is always rendered in the light cream palette.
         return
 
     def showEvent(self, event) -> None:
@@ -139,33 +146,59 @@ class SetupWizard(QWidget):
         self.languages_page.refresh_from_settings()
         self.stack.setCurrentIndex(1)
 
-    def _start_download(
+    def _go_to_models(
         self,
         langs: list[str],
         models_dir_str: str,
-        val: ConfigValidation,
+        _val: ConfigValidation,
+    ) -> None:
+        self._session_active = False
+        self._retry_timer.stop()
+        self.models_page.configure(langs, models_dir_str)
+        self.stack.setCurrentIndex(2)
+
+    def _back_to_models(self) -> None:
+        self._session_active = False
+        self._retry_timer.stop()
+        self.stack.setCurrentIndex(2)
+
+    def _start_download(
+        self,
+        selected_entries: list[RegistryEntry],
+        langs: list[str],
+        models_dir_str: str,
+        is_formatter_enabled: bool,
     ) -> None:
         self._draft = settings.snapshot()
         self._draft["enabled_languages"] = langs
         self._draft["fallback_language"] = "en" if "en" in langs else langs[0]
-        self._draft["engines"]["whisper_enabled"] = "whisper" in val.required_models
-        self._draft["engines"]["hima_enabled"] = "hima" in val.required_models
-        self._draft["engines"]["english_engine"] = val.effective_english_engine
+        has_en = "en" in langs
+        has_in = any(code != "en" for code in langs)
+        self._draft["engines"]["whisper_enabled"] = has_en
+        self._draft["engines"]["hima_enabled"] = has_in
+        self._draft["engines"]["english_engine"] = "whisper" if has_en else "hima"
+        self._draft["pipeline"]["formatter_enabled"] = is_formatter_enabled
         self._draft["models"]["dir"] = models_dir_str
+        en_pick, in_pick, extra_pick = compute_role_picks(
+            [e for e in selected_entries if e.category == "transcription"]
+        )
+        self._draft["roles"]["english"] = en_pick.id if en_pick is not None else ""
+        self._draft["roles"]["indian"] = in_pick.id if in_pick is not None else ""
+        self._draft["roles"]["other"] = extra_pick.id if extra_pick is not None else ""
         self._draft["setup"]["completed"] = False
         settings.apply_snapshot(self._draft)
 
         models_dir = Path(models_dir_str).expanduser()
-        self._required_entries = resolve_required_entries(
-            val.required_models, self._registry_map
-        )
-        missing = missing_required_entries(
-            models_dir, val.required_models, self._registry_map
-        )
+        self._required_entries = list(selected_entries)
+        missing = [
+            entry
+            for entry in self._required_entries
+            if not is_model_in_dir(models_dir, entry)
+        ]
         self._retry_attempt = 0
         self._has_hard_failure = False
         self._session_active = True
-        self.stack.setCurrentIndex(2)
+        self.stack.setCurrentIndex(3)
         if not missing:
             self.download_page.start_session(
                 self._required_entries, models_dir, already_done=True
@@ -206,7 +239,7 @@ class SetupWizard(QWidget):
         self._retry_timer.stop()
         self._downloader.cancel_all()
         self.download_page.shutdown()
-        self.stack.setCurrentIndex(1)
+        self.stack.setCurrentIndex(2)
 
     def _on_progress(
         self, model_id: str, done: int, total: int, _speed: float, _eta: int

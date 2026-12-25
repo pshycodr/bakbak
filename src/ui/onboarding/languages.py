@@ -338,11 +338,7 @@ class LanguagesPage(QWidget):
         else:
             self.folder_error.hide()
             self.download_button.setEnabled(True)
-        btn_label = (
-            f"Download {format_size_mb_gb(missing_bytes)}"
-            if missing_bytes > 0
-            else "Continue"
-        )
+        btn_label = "Choose models" if langs else "Continue"
         self.download_button.setText(btn_label)
 
     def _on_download_clicked(self) -> None:
