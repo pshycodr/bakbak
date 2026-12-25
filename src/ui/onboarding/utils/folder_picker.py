@@ -4,7 +4,7 @@ import sys
 import uuid
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEventLoop, QObject, QUrl, Slot
+from PySide6.QtCore import SLOT, QByteArray, QEventLoop, QObject, QUrl, Slot
 from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage, QDBusVariant
 from PySide6.QtWidgets import QFileDialog, QWidget
 
@@ -12,7 +12,8 @@ _PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
 _PORTAL_PATH = "/org/freedesktop/portal/desktop"
 _FILE_CHOOSER_IFACE = "org.freedesktop.portal.FileChooser"
 _REQUEST_IFACE = "org.freedesktop.portal.Request"
-_RESPONSE_SLOT = b"1on_response(int,QVariantMap)"
+# PySide6 6.12 stubs declare bytes, but runtime QDBusConnection.connect requires str.
+_RESPONSE_SLOT = SLOT("on_response(uint,QVariantMap)")
 
 
 class _PortalResponseWaiter(QObject):
@@ -22,7 +23,7 @@ class _PortalResponseWaiter(QObject):
         self.code = 2
         self.uris: list[str] = []
 
-    @Slot(int, "QVariantMap")
+    @Slot("uint", "QVariantMap")
     def on_response(self, response: int, results: dict[str, object]) -> None:
         self.code = response
         raw_uris = results.get("uris")
@@ -62,7 +63,7 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
         _REQUEST_IFACE,
         "Response",
         waiter,
-        _RESPONSE_SLOT,
+        _RESPONSE_SLOT,  # pyright: ignore[reportArgumentType]
     )
     if not connected:
         return False, None
@@ -75,7 +76,7 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
             _REQUEST_IFACE,
             "Response",
             waiter,
-            _RESPONSE_SLOT,
+            _RESPONSE_SLOT,  # pyright: ignore[reportArgumentType]
         )
         return False, None
 
@@ -86,7 +87,7 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
         _REQUEST_IFACE,
         "Response",
         waiter,
-        _RESPONSE_SLOT,
+        _RESPONSE_SLOT,  # pyright: ignore[reportArgumentType]
     )
     if waiter.code != 0 or not waiter.uris:
         return True, None
