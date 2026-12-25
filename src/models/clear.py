@@ -33,6 +33,16 @@ STEP = WIN - 2 * MARGIN
 
 
 def model_path() -> str:
+    from models.download.storage import resolve_model_dir as resolve_registry_dir
+    from models.registry import get_entry, load_registry
+
+    entry = get_entry(load_registry(), "clear-studio")
+    if entry is not None:
+        managed_dir = resolve_registry_dir(settings.models_dir, entry)
+        if managed_dir is not None:
+            candidate = managed_dir / settings.clear_file
+            if candidate.is_file():
+                return str(candidate)
     spec = get_model_specs(clear_file=settings.clear_file)["clear"]
     resolved = resolve_model_file(settings.models_dir, spec, settings.clear_file)
     if resolved is not None:

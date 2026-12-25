@@ -117,6 +117,13 @@ def build_pipeline() -> Pipeline:
     from schemas.models import RegistryEntry
 
     registry = load_registry()
+    registry_by_id = {entry.id: entry for entry in registry}
+
+    def _managed_dir(registry_id: str):
+        entry = registry_by_id.get(registry_id)
+        if entry is None:
+            return None
+        return resolve_registry_dir(settings.models_dir, entry)
 
     def _load_clear():
         from models.clear import ClearEnhancer
@@ -137,8 +144,11 @@ def build_pipeline() -> Pipeline:
         os.environ["HF_HUB_OFFLINE"] = "1"
         from faster_whisper import WhisperModel
 
-        spec = get_model_specs(whisper_model=name)[spec_id]
-        resolved = resolve_model_dir(settings.models_dir, spec)
+        reg_id = f"whisper-{name}" if spec_id == "whisper" else "language-detector"
+        resolved = _managed_dir(reg_id)
+        if resolved is None:
+            spec = get_model_specs(whisper_model=name)[spec_id]
+            resolved = resolve_model_dir(settings.models_dir, spec)
         if resolved is not None:
             return WhisperModel(
                 str(resolved),
@@ -163,8 +173,10 @@ def build_pipeline() -> Pipeline:
         from models.engines import HimaEngine
         from models.hima_onnx import HimaONNX
 
-        spec = get_model_specs()["hima"]
-        resolved = resolve_model_dir(settings.models_dir, spec)
+        resolved = _managed_dir("hima-asr-onnx-int8")
+        if resolved is None:
+            spec = get_model_specs()["hima"]
+            resolved = resolve_model_dir(settings.models_dir, spec)
         if resolved is None:
             raise ModelNotInstalledError("Model not installed. Open settings.")
         return HimaEngine(
