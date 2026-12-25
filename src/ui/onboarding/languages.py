@@ -1,12 +1,12 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QCursor, QFont
 from PySide6.QtWidgets import (
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -41,7 +41,6 @@ from ui.onboarding.utils.formatting import (
 from ui.onboarding.widgets.chunky_button import ChunkyButton
 from ui.onboarding.widgets.language_card import LanguageCard
 
-_CHOOSE_FOLDER_DATA = "__choose__"
 _ALT_MODELS_DIR = Path.home() / ".local" / "share" / "bakbak" / "models"
 
 
@@ -59,7 +58,6 @@ class LanguagesPage(QWidget):
         self._registry_map = registry_map
         self._selected: set[str] = set(DEFAULT_LANGUAGE_CODES)
         self._models_dir = str(settings.models_dir)
-        self._syncing_combo = False
         self._env_locked = False
         self._cards: dict[str, LanguageCard] = {}
 
@@ -155,29 +153,37 @@ class LanguagesPage(QWidget):
         label.setStyleSheet(f"color: {COLOR_INK};")
         label.setGeometry(40, 488, 150, 30)
 
-        self.folder_combo = QComboBox(self)
-        self.folder_combo.setFont(body_font(16, QFont.Weight.DemiBold))
-        self.folder_combo.setGeometry(191, 481, 729, 45)
-        self.folder_combo.setStyleSheet(
+        self.folder_button = QPushButton(self)
+        self.folder_button.setFont(body_font(16, QFont.Weight.DemiBold))
+        self.folder_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.folder_button.setGeometry(191, 481, 729, 45)
+        self.folder_button.setStyleSheet(
             f"""
-            QComboBox {{
+            QPushButton {{
                 background: {COLOR_WHITE};
                 color: {COLOR_INK};
                 border: 2.5px solid {COLOR_INK};
                 border-radius: 12px;
-                padding: 4px 14px;
+                padding: 4px 16px;
+                text-align: left;
             }}
-            QComboBox::drop-down {{ border: none; width: 28px; }}
-            QComboBox QAbstractItemView {{
-                background: {COLOR_WHITE};
-                color: {COLOR_INK};
-                border: 2px solid {COLOR_INK};
-                selection-background-color: #D7FCD9;
-                selection-color: {COLOR_INK};
+            QPushButton:hover {{
+                background: #F2F9F3;
             }}
             """
         )
-        self.folder_combo.currentIndexChanged.connect(self._on_folder_selected)
+        self.folder_button.clicked.connect(self._open_folder_menu)
+
+        self.folder_chevron = QLabel("\u25be", self.folder_button)
+        self.folder_chevron.setFont(body_font(16, QFont.Weight.ExtraBold))
+        self.folder_chevron.setStyleSheet(
+            f"color: {COLOR_INK}; background: transparent; border: none;"
+        )
+        self.folder_chevron.setGeometry(690, 0, 28, 45)
+        self.folder_chevron.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.folder_chevron.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents
+        )
 
         self.folder_error = QLabel(self)
         self.folder_error.setFont(body_font(13, QFont.Weight.Bold))
@@ -191,41 +197,62 @@ class LanguagesPage(QWidget):
         saved = list(settings.enabled_languages)
         self._selected = set(saved) if saved else set(DEFAULT_LANGUAGE_CODES)
         self._models_dir = str(settings.models_dir)
-        self._populate_folder_combo(self._models_dir)
+        self._update_folder_button_label()
         self._refresh_ui()
 
-    def _populate_folder_combo(self, selected_path: str) -> None:
-        self._syncing_combo = True
-        self.folder_combo.clear()
+    def _update_folder_button_label(self) -> None:
+        default_dir = str(settings.models_dir)
+        label = contract_home_path(self._models_dir)
+        if Path(self._models_dir).expanduser() == Path(default_dir).expanduser():
+            label = f"{label} (default)"
+        self.folder_button.setText(label)
+
+    def _open_folder_menu(self) -> None:
+        menu = QMenu(None)
+        menu.setFont(body_font(15, QFont.Weight.DemiBold))
+        menu.setStyleSheet(
+            f"""
+            QMenu {{
+                background: {COLOR_WHITE};
+                color: {COLOR_INK};
+                border: 2px solid {COLOR_INK};
+                border-radius: 12px;
+                padding: 6px;
+            }}
+            QMenu::item {{
+                padding: 8px 14px;
+                border-radius: 8px;
+            }}
+            QMenu::item:selected {{
+                background: #D7FCD9;
+                color: {COLOR_INK};
+            }}
+            """
+        )
         default_dir = str(settings.models_dir)
         alt_dir = str(_ALT_MODELS_DIR)
-        self.folder_combo.addItem(
-            f"{contract_home_path(default_dir)} (default)", default_dir
+        default_action = menu.addAction(f"{contract_home_path(default_dir)} (default)")
+        alt_action = (
+            menu.addAction(contract_home_path(alt_dir))
+            if Path(alt_dir) != Path(default_dir)
+            else None
         )
-        if Path(alt_dir) != Path(default_dir):
-            self.folder_combo.addItem(contract_home_path(alt_dir), alt_dir)
-        idx = self.folder_combo.findData(selected_path)
-        if idx < 0:
-            self.folder_combo.addItem(contract_home_path(selected_path), selected_path)
-            idx = self.folder_combo.count() - 1
-        self.folder_combo.addItem("Choose another folder\u2026", _CHOOSE_FOLDER_DATA)
-        self.folder_combo.setCurrentIndex(idx)
-        self._syncing_combo = False
+        menu.addSeparator()
+        choose_action = menu.addAction("Choose another folder\u2026")
 
-    def _on_folder_selected(self, index: int) -> None:
-        if self._syncing_combo or index < 0:
+        picked = menu.exec(QCursor.pos())
+        if picked is None:
             return
-        data = self.folder_combo.itemData(index)
-        if data == _CHOOSE_FOLDER_DATA:
+        if picked == default_action:
+            self._models_dir = default_dir
+        elif alt_action is not None and picked == alt_action:
+            self._models_dir = alt_dir
+        elif picked == choose_action:
             chosen = pick_folder("Choose model folder", self._models_dir, self)
             if chosen:
                 self._models_dir = chosen
-            self._populate_folder_combo(self._models_dir)
-            self._refresh_ui()
-            return
-        if isinstance(data, str) and data:
-            self._models_dir = data
-            self._refresh_ui()
+        self._update_folder_button_label()
+        self._refresh_ui()
 
     def _toggle_language(self, code: str) -> None:
         if self._env_locked:

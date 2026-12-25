@@ -2,10 +2,9 @@ import shutil
 import subprocess
 import sys
 import uuid
-from pathlib import Path
 
-from PySide6.QtCore import SLOT, QByteArray, QEventLoop, QObject, QUrl, Slot
-from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage, QDBusVariant
+from PySide6.QtCore import SLOT, QEventLoop, QObject, QUrl, Slot
+from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 _PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
@@ -43,15 +42,11 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
         return False, None
 
     token = f"bakbak_{uuid.uuid4().hex}"
-    options: dict[str, QDBusVariant] = {
-        "handle_token": QDBusVariant(token),
-        "directory": QDBusVariant(True),
-        "modal": QDBusVariant(True),
+    options: dict[str, object] = {
+        "handle_token": token,
+        "directory": True,
+        "modal": True,
     }
-    target = Path(start_dir).expanduser()
-    if target.is_dir():
-        encoded = QByteArray(str(target).encode("utf-8") + b"\x00")
-        options["current_folder"] = QDBusVariant(encoded)
 
     sender = bus.baseService().lstrip(":").replace(".", "_")
     request_path = f"/org/freedesktop/portal/desktop/request/{sender}/{token}"
