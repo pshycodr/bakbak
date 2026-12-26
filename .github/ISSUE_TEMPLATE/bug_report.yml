@@ -47,7 +47,7 @@ body:
     attributes:
       label: BakBak version
       description: Run `bakbak --version` and paste the output.
-      placeholder: bakbak 1.0.0
+      placeholder: bakbak 1.1.0
     validations:
       required: true
   - type: textarea
