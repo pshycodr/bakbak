@@ -84,6 +84,7 @@ class SettingsWindow(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
+        self.update_banner = UpdateBanner()
         self._sidebar = self._build_sidebar()
         main_layout.addWidget(self._sidebar)
 
@@ -92,8 +93,6 @@ class SettingsWindow(QMainWindow):
         right_col.setContentsMargins(0, 0, 0, 0)
         right_col.setSpacing(0)
 
-        self.update_banner = UpdateBanner()
-        right_col.addWidget(self.update_banner)
         self._update_checker = UpdateChecker(self)
         self._update_checker.update_available.connect(self.update_banner.show_update)
 
@@ -207,6 +206,7 @@ class SettingsWindow(QMainWindow):
             self._nav_buttons.append((icon_name, btn))
 
         col.addStretch(1)
+        col.addWidget(self.update_banner)
         return sidebar
 
     def _build_top_bar(self) -> QFrame:
