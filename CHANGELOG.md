@@ -11,6 +11,11 @@ All notable changes to BakBak are documented in this file.
 - Redesigned first-run onboarding wizard with language selection, model selection page, details drawer, cancel confirmation modal, native Linux XDG Desktop Portal folder picker (`QtDBus`), and a mini runner game while models download.
 - Bundled SIL OFL onboarding fonts (`Anek` scripts, `Bricolage Grotesque`, `Figtree`) and mascot assets.
 - Hands-free preview tool (`tools/hands_free_preview.py`).
+- In-app update notification card at the bottom of the Settings sidebar with a once-per-calendar-day GitHub Releases check (silent when offline), bold version notice, dismiss button, and "See what's new" browser link.
+
+### Changed
+
+- Refactored `release.yml` into a parallel DAG (`verify`, single `build-linux` Nuitka build, parallel matrix tests for tarball/`.deb`/`.rpm`/AppImage, `assets` collector/verifier, and direct `workflow_call` AUR publish jobs).
 
 ### Fixed
 
