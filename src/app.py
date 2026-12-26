@@ -6,7 +6,7 @@ import time
 if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
     os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
-from PySide6.QtCore import QObject, QThread, QTimer, Signal
+from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -43,7 +43,7 @@ class LiveApp(QObject):
         self._settings_window: SettingsWindow | None = None
         self._hands_free = False
         self._stopping_session = False
-        self._retired_threads: list[QThread] = []
+        self._retired_threads: list[HotkeyListener] = []
         self._hands_free_started_at: float | None = None
         self._pressed_at: float | None = None
         self._last_esc_at: float | None = None
@@ -72,7 +72,7 @@ class LiveApp(QObject):
         autostart.sync_autostart(settings.start_at_login)
         self._listener.start()
 
-    def _retire_thread(self, thread: QThread) -> None:
+    def _retire_thread(self, thread: HotkeyListener) -> None:
         if not thread.isRunning():
             return
         self._retired_threads.append(thread)
