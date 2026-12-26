@@ -13,8 +13,12 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  build-linux:
+  verify:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,7 +30,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Verify tag matches pyproject version
+      - name: Verify release tag ancestry and version consistency
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
@@ -35,7 +39,6 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          EXPECTED="v$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           TAG=""
           if [ "$EVENT_NAME" = "release" ]; then
             TAG="$RELEASE_TAG"
@@ -44,10 +47,63 @@ jobs:
           elif [ "$REF_TYPE" = "tag" ]; then
             TAG="$REF_NAME"
           fi
-          if [ -n "$TAG" ] && [ "$TAG" != "$EXPECTED" ]; then
-            echo "::error::Tag $TAG does not match pyproject.toml version $EXPECTED"
-            exit 1
+
+          if [ "$EVENT_NAME" = "release" ]; then
+            git fetch --no-tags origin main:refs/remotes/origin/main
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              echo "::error::Release tag $TAG ($(git rev-parse --short HEAD)) is not an ancestor of origin/main"
+              exit 1
+            fi
           fi
+
+          python3 - "$TAG" <<'PY'
+          import json
+          import re
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          tag = sys.argv[1]
+          pyproject_ver = str(tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"])
+          errors: list[str] = []
+
+          if tag:
+              expected = tag.removeprefix("v")
+              if not tag.startswith("v") or not re.fullmatch(r"\d+\.\d+\.\d+", expected):
+                  errors.append(f"Invalid release tag format: {tag!r}")
+              elif expected != pyproject_ver:
+                  errors.append(f"Tag {tag} does not match pyproject.toml version v{pyproject_ver}")
+
+          for pkg in ("bakbak", "bakbak-bin"):
+              pkgbuild = Path(f"packaging/aur/{pkg}/PKGBUILD").read_text(encoding="utf-8")
+              match = re.search(r"^pkgver=(\S+)", pkgbuild, re.M)
+              pkgver = match.group(1) if match else None
+              if pkgver != pyproject_ver:
+                  errors.append(f"packaging/aur/{pkg}/PKGBUILD pkgver={pkgver!r} != {pyproject_ver!r}")
+
+          web_ver = json.loads(Path("web/package.json").read_text(encoding="utf-8")).get("version")
+          if web_ver != pyproject_ver:
+              errors.append(f"web/package.json version={web_ver!r} != {pyproject_ver!r}")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}", file=sys.stderr)
+              sys.exit(1)
+          print(f"All version sources match v{pyproject_ver}.")
+          PY
+
+  build-linux:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event_name == 'release' && format('refs/tags/{0}', github.event.release.tag_name) || (github.event_name == 'workflow_dispatch' && inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.ref) }}
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Build Linux packages in Ubuntu 22.04
         run: scripts/build_linux_packages.sh out
@@ -64,62 +120,247 @@ jobs:
             out/*.AppImage
           if-no-files-found: error
 
-  test-linux:
-    needs: build-linux
+  test-tarball:
+    needs: [build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
       - name: Download Linux packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: linux-packages
           path: dist/linux
 
-      - name: Test Linux packages in clean containers
-        run: scripts/test_linux_packages.sh dist/linux
+      - name: Check tarball license files
+        run: |
+          set -euo pipefail
+          TARBALL="$(ls dist/linux/bakbak-*-linux-x86_64.tar.gz | head -n1)"
+          TARBALL_LIST="$(tar -tzf "$TARBALL")"
+          grep -qE '^bakbak-[^/]+/LICENSE$' <<<"$TARBALL_LIST"
+          grep -qE '^bakbak-[^/]+/THIRD_PARTY_NOTICES$' <<<"$TARBALL_LIST"
 
-  release:
-    needs: [build-linux, test-linux]
-    if: github.event_name == 'release'
+  test-deb:
+    needs: [build-linux]
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      actions: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - debian:12
+          - debian:13
     steps:
       - name: Download Linux packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: linux-packages
-          path: out
+          path: dist/linux
 
-      - name: Upload assets to release
+      - name: Test .deb in ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          PKG_DIR_ABS="$(cd dist/linux && pwd)"
+          docker run --rm -v "$PKG_DIR_ABS":/pkg:ro "${{ matrix.image }}" bash -c '
+            set -euo pipefail
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq /pkg/bakbak_*.deb
+            test -f /usr/share/licenses/bakbak/LICENSE
+            test -f /usr/share/licenses/bakbak/THIRD_PARTY_NOTICES
+            bakbak --version
+            QT_QPA_PLATFORM=offscreen bakbak --self-test
+            ldd /opt/bakbak/PySide6/qt-plugins/platforms/libqxcb.so | grep "not found" && exit 1 || true
+            ldd /opt/bakbak/PySide6/qt-plugins/platforms/libqwayland.so | grep "not found" && exit 1 || true
+            apt-get remove -y -qq bakbak
+            hash -r
+            test ! -e /usr/bin/bakbak
+          '
+
+  test-rpm:
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - fedora:44
+          - fedora:45
+    steps:
+      - name: Download Linux packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: linux-packages
+          path: dist/linux
+
+      - name: Test .rpm in ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          PKG_DIR_ABS="$(cd dist/linux && pwd)"
+          docker run --rm -v "$PKG_DIR_ABS":/pkg:ro "${{ matrix.image }}" bash -c '
+            set -euo pipefail
+            dnf install -y -q /pkg/bakbak-*.rpm
+            test -f /usr/share/licenses/bakbak/LICENSE
+            test -f /usr/share/licenses/bakbak/THIRD_PARTY_NOTICES
+            bakbak --version
+            QT_QPA_PLATFORM=offscreen bakbak --self-test
+            ldd /opt/bakbak/PySide6/qt-plugins/platforms/libqxcb.so | grep "not found" && exit 1 || true
+            ldd /opt/bakbak/PySide6/qt-plugins/platforms/libqwayland.so | grep "not found" && exit 1 || true
+            dnf remove -y -q bakbak
+            hash -r
+            test ! -e /usr/bin/bakbak
+          '
+
+  test-appimage:
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - debian:12
+          - debian:13
+          - fedora:44
+          - fedora:45
+          - archlinux:latest
+    steps:
+      - name: Download Linux packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: linux-packages
+          path: dist/linux
+
+      - name: Test .AppImage in ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          PKG_DIR_ABS="$(cd dist/linux && pwd)"
+          chmod +x "$PKG_DIR_ABS"/BakBak-*-x86_64.AppImage
+          docker run --rm -v "$PKG_DIR_ABS":/pkg:ro "${{ matrix.image }}" bash -c '
+            set -euo pipefail
+            if command -v apt-get >/dev/null 2>&1; then
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends libsndfile1 libgomp1 libglib2.0-0 libgssapi-krb5-2 libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+            elif command -v dnf >/dev/null 2>&1; then
+              dnf install -y -q libsndfile libgomp glib2 krb5-libs mesa-libGL mesa-libEGL libxkbcommon dbus-libs fontconfig
+            else
+              pacman -Syu --noconfirm --needed --disable-download-timeout libsndfile libgomp glib2 krb5 mesa libxkbcommon dbus fontconfig >/dev/null
+            fi
+            if ldconfig -p | grep -q libportaudio; then echo "host has libportaudio"; exit 1; fi
+            APPIMG=$(ls /pkg/BakBak-*-x86_64.AppImage | head -n1)
+            "$APPIMG" --appimage-extract-and-run --version
+            OUT=$(QT_QPA_PLATFORM=offscreen "$APPIMG" --appimage-extract-and-run --self-test)
+            echo "$OUT"
+            echo "$OUT" | grep -q "portaudio: .*/opt/bakbak/lib/libportaudio.so.2"
+          '
+          if [ "${{ matrix.image }}" = "ubuntu:22.04" ]; then
+            docker run --rm -v "$PKG_DIR_ABS":/pkg:ro ubuntu:22.04 bash -c '
+              set -euo pipefail
+              APPIMG=$(ls /pkg/BakBak-*-x86_64.AppImage | head -n1)
+              cd /tmp
+              "$APPIMG" --appimage-extract >/dev/null
+              test -f /tmp/squashfs-root/usr/share/licenses/bakbak/LICENSE
+              test -f /tmp/squashfs-root/usr/share/licenses/bakbak/THIRD_PARTY_NOTICES
+            '
+          fi
+
+  assets:
+    needs:
+      - build-linux
+      - test-tarball
+      - test-deb
+      - test-rpm
+      - test-appimage
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all built artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: linux-packages
+          path: release-assets
+
+      - name: Generate and verify SHA256SUMS
+        run: |
+          set -euo pipefail
+          cd release-assets
+          rm -f SHA256SUMS
+          sha256sum -- * > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          ls -lh
+
+      - name: Upload assets to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          gh release upload "$TAG" out/* \
+          gh release upload "$TAG" release-assets/* \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
 
-      - name: Trigger AUR release workflows
-        if: ${{ !github.event.release.prerelease }}
+      - name: Verify uploaded release assets and checksums
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          gh workflow run aur-bakbak.yml \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref "refs/tags/$TAG" \
-            -f "tag=$TAG"
-          gh workflow run aur-bakbak-bin.yml \
-            --repo "$GITHUB_REPOSITORY" \
-            --ref "refs/tags/$TAG" \
-            -f "tag=$TAG"
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "$VERIFY_DIR"' EXIT
+
+          ASSET_LIST="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          echo "$ASSET_LIST"
+
+          for pattern in \
+            '^SHA256SUMS$' \
+            '\.tar\.gz$' \
+            '\.deb$' \
+            '\.rpm$' \
+            '\.AppImage$'; do
+            if ! echo "$ASSET_LIST" | grep -Eq "$pattern"; then
+              echo "::error::Missing expected release asset matching: $pattern"
+              exit 1
+            fi
+          done
+
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$VERIFY_DIR"
+          (cd "$VERIFY_DIR" && sha256sum -c SHA256SUMS)
+
+  aur-bakbak:
+    needs: [assets]
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    uses: ./.github/workflows/aur-bakbak.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      AUR_KNOWN_HOSTS: ${{ secrets.AUR_KNOWN_HOSTS }}
+
+  aur-bakbak-bin:
+    needs: [assets]
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    uses: ./.github/workflows/aur-bakbak-bin.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      AUR_KNOWN_HOSTS: ${{ secrets.AUR_KNOWN_HOSTS }}
+
+  aur-bakbak-git:
+    needs: [assets]
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    uses: ./.github/workflows/aur-bakbak-git.yml
+    secrets:
+      AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+      AUR_KNOWN_HOSTS: ${{ secrets.AUR_KNOWN_HOSTS }}

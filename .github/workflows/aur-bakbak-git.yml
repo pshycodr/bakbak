@@ -2,6 +2,12 @@ name: AUR bakbak-git
 
 on:
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: true
+      AUR_KNOWN_HOSTS:
+        required: true
 
 permissions:
   contents: read

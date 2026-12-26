@@ -7,6 +7,17 @@ on:
         description: "Published release tag, e.g. v1.1.0"
         required: true
         type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: "Published release tag, e.g. v1.1.0"
+        required: true
+        type: string
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: true
+      AUR_KNOWN_HOSTS:
+        required: true
 
 permissions:
   contents: read
