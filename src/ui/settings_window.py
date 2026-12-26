@@ -35,6 +35,7 @@ from models.catalog import (
     remove_model_files,
 )
 from models.download import DownloadManager
+from system.update_checker import UpdateChecker
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
 from ui.languages_page import LanguagesPage
@@ -42,6 +43,7 @@ from ui.models import ModelsPage
 from ui.pipeline_page import PipelinePage
 from ui.setup_wizard import SetupWizard
 from ui.theme import app_icon, build_stylesheet, get_theme, logo_pixmap, svg_icon
+from ui.update_banner import UpdateBanner
 from ui.widgets import AnimatedStackedWidget
 
 
@@ -89,6 +91,11 @@ class SettingsWindow(QMainWindow):
         right_col = QVBoxLayout(right)
         right_col.setContentsMargins(0, 0, 0, 0)
         right_col.setSpacing(0)
+
+        self.update_banner = UpdateBanner()
+        right_col.addWidget(self.update_banner)
+        self._update_checker = UpdateChecker(self)
+        self._update_checker.update_available.connect(self.update_banner.show_update)
 
         self._pages = AnimatedStackedWidget()
         self.general_page = GeneralPage()
@@ -347,6 +354,7 @@ class SettingsWindow(QMainWindow):
                     geo.center().x() - self.width() // 2,
                     geo.center().y() - self.height() // 2,
                 )
+        self._update_checker.check_if_due()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._quit_requested:
@@ -382,6 +390,7 @@ class SettingsWindow(QMainWindow):
         self.pipeline_page.set_theme(theme)
         self.general_page.set_theme(theme)
         self.about_page.set_theme(theme)
+        self.update_banner.set_theme(theme)
         self._wizard.set_theme(theme)
 
     def _select_page(self, index: int) -> None:

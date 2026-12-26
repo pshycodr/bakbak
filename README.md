@@ -76,7 +76,7 @@ Additional languages are supported depending on the selected model (for example 
 
 - All audio recording, voice activity detection, noise cleanup, transcription, and formatting run locally on your CPU.
 - No audio or transcript is uploaded to any server.
-- Network access is used only when you download models from Hugging Face through the Settings window. After download, inference runs completely offline.
+- Network access is used when you download models from Hugging Face through the Settings window, and for a once-per-day check against GitHub Releases to notify you of new versions (no user data is sent). After download, inference runs completely offline.
 
 ---
 
