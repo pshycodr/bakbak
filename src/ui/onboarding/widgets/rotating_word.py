@@ -1,6 +1,11 @@
 from PySide6.QtCore import QEasingCurve, QPointF, QRectF, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QFont, QPainter, QPaintEvent, QPixmap
-from PySide6.QtWidgets import QGraphicsBlurEffect, QGraphicsScene, QWidget
+from PySide6.QtWidgets import (
+    QGraphicsBlurEffect,
+    QGraphicsPixmapItem,
+    QGraphicsScene,
+    QWidget,
+)
 
 from ui.onboarding.constants.tokens import (
     COLOR_INK,
@@ -10,6 +15,8 @@ from ui.onboarding.constants.tokens import (
     WORD_SLIDE_PX,
 )
 from ui.onboarding.utils.fonts import script_font
+
+_word_cache: dict[tuple[str, str, int, int], tuple[QPixmap, QPixmap]] = {}
 
 
 def _render_word_pixmap(text: str, font_key: str, width: int, height: int) -> QPixmap:
@@ -33,8 +40,6 @@ def _render_word_pixmap(text: str, font_key: str, width: int, height: int) -> QP
 def _blur_pixmap(source: QPixmap, radius: float) -> QPixmap:
     if radius <= 0.1 or source.isNull():
         return source
-    from PySide6.QtWidgets import QGraphicsPixmapItem
-
     scene = QGraphicsScene()
     item = QGraphicsPixmapItem(source)
     blur = QGraphicsBlurEffect()
@@ -47,6 +52,19 @@ def _blur_pixmap(source: QPixmap, radius: float) -> QPixmap:
     scene.render(painter, QRectF(output.rect()), QRectF(source.rect()))
     painter.end()
     return output
+
+
+def _get_word_pair(
+    text: str, font_key: str, width: int, height: int
+) -> tuple[QPixmap, QPixmap]:
+    key = (text, font_key, width, height)
+    cached = _word_cache.get(key)
+    if cached is not None:
+        return cached
+    sharp = _render_word_pixmap(text, font_key, width, height)
+    blurred = _blur_pixmap(sharp, WORD_BLUR_PX)
+    _word_cache[key] = (sharp, blurred)
+    return sharp, blurred
 
 
 class RotatingWord(QWidget):
@@ -68,10 +86,9 @@ class RotatingWord(QWidget):
         self._opacity = 1.0
         self._offset_x = 0.0
         self._blur_t = 0.0
-        self._sharp_pix = _render_word_pixmap(
+        self._sharp_pix, self._blur_pix = _get_word_pair(
             initial_text, initial_font_key, self._width, self._height
         )
-        self._blur_pix = _blur_pixmap(self._sharp_pix, WORD_BLUR_PX)
 
         self._anim = QVariantAnimation(self)
         self._anim.valueChanged.connect(self._on_anim_value)
@@ -79,6 +96,10 @@ class RotatingWord(QWidget):
 
     def current_text(self) -> str:
         return self._text
+
+    def prewarm(self, words: list[tuple[str, str]]) -> None:
+        for text, font_key in words:
+            _get_word_pair(text, font_key, self._width, self._height)
 
     def transition_to(
         self, text: str, font_key: str, *, reduce_motion: bool = False
@@ -94,9 +115,10 @@ class RotatingWord(QWidget):
             return
         self._pending_text = text
         self._pending_font_key = font_key
+        _get_word_pair(text, font_key, self._width, self._height)
         self._phase = "exit"
         self._anim.setDuration(WORD_EXIT_MS)
-        self._anim.setEasingCurve(QEasingCurve.Type.InCubic)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
         self._anim.start()
@@ -104,8 +126,9 @@ class RotatingWord(QWidget):
     def _apply_word(self, text: str, font_key: str) -> None:
         self._text = text
         self._font_key = font_key
-        self._sharp_pix = _render_word_pixmap(text, font_key, self._width, self._height)
-        self._blur_pix = _blur_pixmap(self._sharp_pix, WORD_BLUR_PX)
+        self._sharp_pix, self._blur_pix = _get_word_pair(
+            text, font_key, self._width, self._height
+        )
 
     def _on_anim_value(self, value: object) -> None:
         t = float(value) if isinstance(value, (int, float)) else 0.0

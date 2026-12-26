@@ -60,6 +60,9 @@ class WelcomePage(QWidget):
         self.rotating_word = RotatingWord(
             first.word, first.font_key, self._headline_row
         )
+        self.rotating_word.prewarm(
+            [(opt.word, opt.font_key) for opt in LANGUAGE_OPTIONS]
+        )
         self._resize_word_slot(first.word, first.font_key)
         row.addWidget(self.rotating_word, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addStretch(1)
