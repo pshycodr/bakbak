@@ -30,11 +30,11 @@ from constants.validation import ConfigValidation, validate_config
 from models.catalog import (
     format_bytes,
     get_model_specs,
-    missing_models,
     move_models,
     remove_model_files,
 )
-from models.download import DownloadManager
+from models.download import DownloadManager, resolve_model_dir
+from models.registry import load_registry, resolve_registry_entry
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
 from ui.languages_page import LanguagesPage
@@ -518,12 +518,21 @@ class SettingsWindow(QMainWindow):
         self._saved_note_active = bool(changed)
         self._refresh_all_pages()
 
-        to_download = missing_models(
-            settings.models_dir,
-            val.required_models,
-            settings.whisper_model,
-            settings.clear_file,
-        )
+        entries = load_registry()
+        to_download = [
+            entry
+            for model_id in val.required_models
+            if (
+                entry := resolve_registry_entry(
+                    entries,
+                    model_id,
+                    whisper_model=settings.whisper_model,
+                    clear_file=settings.clear_file,
+                )
+            )
+            is not None
+            and resolve_model_dir(settings.models_dir, entry) is None
+        ]
         if to_download:
             self._downloader.start(to_download, settings.models_dir)
 
@@ -545,14 +554,15 @@ class SettingsWindow(QMainWindow):
             self._refresh_all_pages()
 
     def _on_retry_model(self, model_id: str) -> None:
-        specs = get_model_specs(
-            whisper_model=self._draft["whisper_model"],
-            clear_file=self._draft["clear_file"],
+        entry = resolve_registry_entry(
+            load_registry(),
+            model_id,
+            whisper_model=str(self._draft["whisper_model"]),
+            clear_file=str(self._draft["clear_file"]),
         )
-        spec = specs.get(model_id)
-        if spec is not None:
+        if entry is not None:
             self._downloader.start(
-                [spec], Path(self._draft["models"]["dir"]).expanduser()
+                [entry], Path(self._draft["models"]["dir"]).expanduser()
             )
 
     def _on_download_state(self, model_id: str, state: str, message: str) -> None:
