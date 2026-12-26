@@ -88,6 +88,7 @@ class ModelTransfer(QObject):
         self._started_at = time.monotonic()
         self._file_idx = 0
         self._completed_bytes = 0
+        self._current_file_offset = 0
         try:
             self.dest_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
@@ -331,6 +332,7 @@ class ModelTransfer(QObject):
             self._fail(f"Cannot finalize file: {exc}")
             return
         self._completed_bytes += self._cur_final.stat().st_size
+        self._current_file_offset = 0
         self._file_idx += 1
         self._emit_progress()
         self.state_changed.emit(self.entry.id, "downloading", "")
