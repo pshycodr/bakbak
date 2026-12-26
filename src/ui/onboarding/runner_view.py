@@ -34,7 +34,7 @@ from ui.onboarding.constants.tokens import (
 )
 from ui.onboarding.runner_logic import RunnerGame
 from ui.onboarding.utils.fonts import script_font
-from ui.onboarding.widgets.mascot import draw_mascot_eyes, get_outlined_mascot
+from ui.onboarding.widgets.mascot import get_game_mascot
 
 
 def _draw_round_rect(
@@ -245,22 +245,16 @@ class RunnerView(QWidget):
     def _paint_player(self, painter: QPainter) -> None:
         if self.game.safe_time > 0.0 and int(self.game.safe_time * 10.0) % 2 == 0:
             return
-        pix = get_outlined_mascot(int(PLAYER_MASCOT_SIZE), include_shadow=False)
+        pix = get_game_mascot(int(PLAYER_MASCOT_SIZE), is_happy=(self.game.y > 0.0))
         if pix.isNull():
             return
         painter.save()
         is_duck = self.game.ducking and self.game.y == 0.0
         painter.translate(PLAYER_CENTER_X, float(GROUND_Y) - self.game.y)
         painter.scale(1.12 if is_duck else 1.0, 0.55 if is_duck else 1.0)
-        local_x = -0.36 * PLAYER_MASCOT_SIZE
-        local_y = -42.0 - 0.54 * PLAYER_MASCOT_SIZE
+        local_x = -0.50 * PLAYER_MASCOT_SIZE
+        local_y = -0.86 * PLAYER_MASCOT_SIZE
         painter.drawPixmap(QPointF(local_x - 4.0, local_y - 4.0), pix)
-        draw_mascot_eyes(
-            painter,
-            QPointF(local_x, local_y),
-            PLAYER_MASCOT_SIZE,
-            is_happy=(self.game.y > 0.0),
-        )
         painter.restore()
 
     def _paint_hud(self, painter: QPainter) -> None:

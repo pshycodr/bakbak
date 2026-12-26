@@ -1,38 +1,19 @@
 import math
 
-from PySide6.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer
-from PySide6.QtGui import (
-    QColor,
-    QImage,
-    QPainter,
-    QPainterPath,
-    QPaintEvent,
-    QPen,
-    QPixmap,
-)
+from PySide6.QtCore import QElapsedTimer, QPointF, Qt, QTimer
+from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent, QPixmap
 from PySide6.QtWidgets import QWidget
 
-from system.paths import assets_dir
 from ui.onboarding.constants.tokens import (
     COLOR_INK,
     FLOAT_AMPLITUDE_PX,
     FLOAT_PERIOD_MS,
 )
+from ui.pill.draw.mascot import draw_mascot
+from ui.pill.theme import DARK_PILL
 
-_MASCOT_COORD_W = 600.0
-_MASCOT_COORD_H = 603.0
-_EYE_CENTERS: tuple[tuple[float, float], ...] = ((238.0, 253.0), (332.0, 229.0))
-_cached_body: QImage | None = None
 _cached_outlined: dict[int, QPixmap] = {}
 _cached_complete: dict[tuple[int, bool, bool], QPixmap] = {}
-
-
-def load_mascot_body() -> QImage:
-    global _cached_body
-    if _cached_body is None:
-        path = assets_dir() / "mascot-body.png"
-        _cached_body = QImage(str(path)) if path.is_file() else QImage()
-    return _cached_body
 
 
 def _tint_alpha(image: QImage, color: QColor) -> QImage:
@@ -46,69 +27,42 @@ def _tint_alpha(image: QImage, color: QColor) -> QImage:
     return tinted
 
 
-def get_outlined_mascot(size: int, *, include_shadow: bool = True) -> QPixmap:
-    key = size * 2 + (1 if include_shadow else 0)
-    if key in _cached_outlined:
-        return _cached_outlined[key]
-    body = load_mascot_body()
-    if body.isNull():
-        return QPixmap()
-    pad = 16 if include_shadow else 4
-    canvas = size + pad * 2
-    result = QPixmap(canvas, canvas)
-    result.fill(Qt.GlobalColor.transparent)
-    scaled = body.scaled(
-        size,
-        size,
-        Qt.AspectRatioMode.KeepAspectRatio,
-        Qt.TransformationMode.SmoothTransformation,
-    )
-    ink = _tint_alpha(scaled, QColor(COLOR_INK))
-    painter = QPainter(result)
+def _render_closed_mascot_image(size: int, *, eye: str) -> QImage:
+    image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(image)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    if include_shadow:
-        shadow = _tint_alpha(scaled, QColor(6, 22, 42, 48))
-        painter.drawImage(pad, pad + 10, shadow)
-    for dx, dy in ((1.5, 0.0), (-1.5, 0.0), (0.0, 1.5), (0.0, -1.5)):
-        painter.drawImage(QPointF(pad + dx, pad + dy), ink)
-    painter.drawImage(pad, pad, scaled)
+    draw_mascot(
+        painter,
+        DARK_PILL,
+        cx=size * 0.50,
+        cy=size * 0.45,
+        scale=size * 0.36,
+        eye=eye,
+    )
     painter.end()
-    _cached_outlined[key] = result
-    return result
+    return image
+
+
+def get_outlined_mascot(size: int, *, include_shadow: bool = True) -> QPixmap:
+    key = size * 2 + (1 if include_shadow else 0)
+    cached = _cached_outlined.get(key)
+    if cached is not None:
+        return cached
+    pix = _get_complete_mascot(size, is_happy=False, include_shadow=include_shadow)
+    _cached_outlined[key] = pix
+    return pix
 
 
 def draw_mascot_eyes(
-    painter: QPainter,
-    top_left: QPointF,
-    size: float,
+    _painter: QPainter,
+    _top_left: QPointF,
+    _size: float,
     *,
     is_happy: bool,
 ) -> None:
-    painter.save()
-    painter.translate(top_left)
-    painter.scale(size / _MASCOT_COORD_W, size / _MASCOT_COORD_H)
-    ink = QColor(COLOR_INK)
-    if is_happy:
-        pen = QPen(ink, 19.0)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        for ex, ey in _EYE_CENTERS:
-            path = QPainterPath()
-            path.moveTo(ex - 30.0, ey + 14.0)
-            path.quadTo(ex, ey - 38.0, ex + 30.0, ey + 8.0)
-            painter.drawPath(path)
-    else:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(ink)
-        for ex, ey in _EYE_CENTERS:
-            painter.save()
-            painter.translate(ex, ey)
-            painter.rotate(math.degrees(-0.17))
-            painter.drawEllipse(QRectF(-21.0, -44.0, 42.0, 88.0))
-            painter.restore()
-    painter.restore()
+    del is_happy
 
 
 def _get_complete_mascot(size: int, *, is_happy: bool, include_shadow: bool) -> QPixmap:
@@ -116,23 +70,28 @@ def _get_complete_mascot(size: int, *, is_happy: bool, include_shadow: bool) -> 
     cached = _cached_complete.get(key)
     if cached is not None:
         return cached
-    base = get_outlined_mascot(size, include_shadow=include_shadow)
-    if base.isNull():
-        return base
     pad = 16 if include_shadow else 4
-    result = QPixmap(base)
+    canvas = size + pad * 2
+    base = _render_closed_mascot_image(size, eye="happy" if is_happy else "open")
+    ink = _tint_alpha(base, QColor(COLOR_INK))
+    result = QPixmap(canvas, canvas)
+    result.fill(Qt.GlobalColor.transparent)
     painter = QPainter(result)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    draw_mascot_eyes(
-        painter,
-        QPointF(float(pad), float(pad)),
-        float(size),
-        is_happy=is_happy,
-    )
+    if include_shadow:
+        shadow = _tint_alpha(base, QColor(6, 22, 42, 48))
+        painter.drawImage(pad, pad + 10, shadow)
+    for dx, dy in ((1.8, 0.0), (-1.8, 0.0), (0.0, 1.8), (0.0, -1.8)):
+        painter.drawImage(QPointF(pad + dx, pad + dy), ink)
+    painter.drawImage(pad, pad, base)
     painter.end()
     _cached_complete[key] = result
     return result
+
+
+def get_game_mascot(size: int, *, is_happy: bool) -> QPixmap:
+    return _get_complete_mascot(size, is_happy=is_happy, include_shadow=False)
 
 
 class MascotWidget(QWidget):
