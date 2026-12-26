@@ -48,7 +48,7 @@ def _hf_file_url(entry: RegistryEntry, rel_path: str, base_url: str) -> str:
 
 
 class ModelTransfer(QObject):
-    progress = Signal(str, int, int, float, int)
+    progress = Signal(str, object, object, float, object)
     state_changed = Signal(str, str, str)
     finished = Signal(str, bool, str)
 

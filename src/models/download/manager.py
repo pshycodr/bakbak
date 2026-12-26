@@ -18,7 +18,7 @@ MAX_CONCURRENT = 2
 
 
 class AsyncDownloadManager(QObject):
-    progress = Signal(str, int, int, float, int)
+    progress = Signal(str, object, object, float, object)
     state_changed = Signal(str, str, str)
     queue_finished = Signal()
     all_finished = queue_finished

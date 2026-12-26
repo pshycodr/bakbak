@@ -49,7 +49,7 @@ def _spec_to_entry(spec: Any) -> RegistryEntry:
 
 
 class DownloadManager(AsyncDownloadManager):
-    overall_progress = Signal(int, int)
+    overall_progress = Signal(object, object)
     finished = Signal(bool, str)
 
     def __init__(self, parent: QObject | None = None) -> None:
