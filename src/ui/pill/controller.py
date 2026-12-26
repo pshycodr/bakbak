@@ -6,7 +6,10 @@ from PySide6.QtGui import QPainter
 
 from ui.pill.constants import TRANSITION_SECONDS
 from ui.pill.context import RenderContext
+from ui.pill.handsfree.constants import ARMED_TOTAL_SECONDS, EXIT_DWELL_SECONDS
+from ui.pill.handsfree.frame import HandsFreeFrame
 from ui.pill.states.base import PillState, StateId
+from ui.pill.states.cancelled import CancelledState
 from ui.pill.states.cleaning import CleaningState
 from ui.pill.states.done import DoneState
 from ui.pill.states.error import ErrorState
@@ -20,7 +23,10 @@ from ui.pill.transition import SlideTransition
 
 DWELL_SECONDS = 0.3
 SETTLE_PAD = 0.1
-TERMINAL_STATES = frozenset({StateId.DONE, StateId.ERROR, StateId.NO_SPEECH})
+CANCEL_FROM_PENDING_OFFSET = 0.6
+TERMINAL_STATES = frozenset(
+    {StateId.DONE, StateId.ERROR, StateId.NO_SPEECH, StateId.CANCELLED}
+)
 
 _STATE_FACTORIES: dict[StateId, type] = {
     StateId.INVOCATION: InvocationState,
@@ -32,6 +38,7 @@ _STATE_FACTORIES: dict[StateId, type] = {
     StateId.DONE: DoneState,
     StateId.ERROR: ErrorState,
     StateId.NO_SPEECH: NoSpeechState,
+    StateId.CANCELLED: CancelledState,
 }
 
 
@@ -62,6 +69,98 @@ class PillController(QObject):
         self._trans_started = 0.0
         self._dwell_until = 0.0
         self._settled_emitted = False
+        self._enter_at: float | None = None
+        self._exit_at: float | None = None
+        self._armed_at: float | None = None
+        self._cancel_at: float | None = None
+        self._pending_enter = False
+
+    def _reset_hands_free(self) -> None:
+        self._enter_at = None
+        self._exit_at = None
+        self._armed_at = None
+        self._cancel_at = None
+        self._pending_enter = False
+
+    def _activate_pending_on_listening(self, now: float) -> None:
+        if self._pending_enter:
+            self._enter_at = now
+            self._exit_at = None
+            self._pending_enter = False
+        if self._armed_at is not None and now - self._armed_at >= ARMED_TOTAL_SECONDS:
+            self._armed_at = None
+
+    def _build_hands_free_frame(self, now: float) -> HandsFreeFrame | None:
+        if self._armed_at is not None and now - self._armed_at >= ARMED_TOTAL_SECONDS:
+            self._armed_at = None
+        if (
+            self._enter_at is None
+            and self._exit_at is None
+            and self._armed_at is None
+            and self._cancel_at is None
+        ):
+            return None
+        return HandsFreeFrame(
+            enter_seconds=None if self._enter_at is None else now - self._enter_at,
+            exit_seconds=None if self._exit_at is None else now - self._exit_at,
+            armed_seconds=None if self._armed_at is None else now - self._armed_at,
+            cancel_seconds=None if self._cancel_at is None else now - self._cancel_at,
+        )
+
+    def enter_hands_free(self, *, immediate: bool = False) -> None:
+        now = self._now()
+        if immediate:
+            self._queue.clear()
+            self._incoming = None
+            self._current = _STATE_FACTORIES[StateId.LISTENING]()
+            self._current_started = now
+            self._progress = None
+            self._label = None
+            self._dwell_until = 0.0
+            self._settled_emitted = False
+            self._pending_enter = False
+            self._enter_at = now
+            self._exit_at = None
+            self.frame_needed.emit()
+            return
+        if self._current.state_id == StateId.INVOCATION:
+            self._pending_enter = True
+        elif self._current.state_id == StateId.LISTENING:
+            self._enter_at = now
+            self._exit_at = None
+            self.frame_needed.emit()
+
+    def exit_hands_free(self) -> None:
+        now = self._now()
+        if self._current.state_id == StateId.INVOCATION:
+            self._pending_enter = False
+            return
+        if self._enter_at is not None and self._exit_at is None:
+            self._exit_at = now
+            self._dwell_until = max(self._dwell_until, now + EXIT_DWELL_SECONDS)
+            self.frame_needed.emit()
+
+    def arm_cancel(self) -> None:
+        self._armed_at = self._now()
+        self.frame_needed.emit()
+
+    def disarm_cancel(self) -> None:
+        return None
+
+    def cancel_transcript(self) -> None:
+        now = self._now()
+        if self._pending_enter:
+            self._enter_at = now - CANCEL_FROM_PENDING_OFFSET
+            self._pending_enter = False
+        self._armed_at = None
+        self._cancel_at = now
+        self._queue.clear()
+        self._incoming = None
+        self._current = _STATE_FACTORIES[StateId.CANCELLED]()
+        self._current_started = now
+        self._dwell_until = 0.0
+        self._settled_emitted = False
+        self.frame_needed.emit()
 
     def _now(self) -> float:
         return self._now_fn() if self._now_fn is not None else 0.0
@@ -105,10 +204,12 @@ class PillController(QObject):
         self._queue.clear()
         self._incoming = None
         self._settled_emitted = False
+        self._reset_hands_free()
 
     def _cut_to(self, req: _Request, now: float) -> None:
         self._queue.clear()
         self._incoming = None
+        self._reset_hands_free()
         self._current = _STATE_FACTORIES[req.state_id]()
         self._current_started = now
         self._progress = req.progress
@@ -148,6 +249,8 @@ class PillController(QObject):
         self._incoming = None
         self._settled_emitted = False
         exempt = self._current.state_id == StateId.LISTENING
+        if self._current.state_id == StateId.LISTENING:
+            self._activate_pending_on_listening(now)
         self._dwell_until = (
             0.0 if (exempt or not self._current.loops) else now + DWELL_SECONDS
         )
@@ -160,7 +263,12 @@ class PillController(QObject):
                 return True
 
         while self._queue and self._incoming is None:
-            if (
+            exit_holding = (
+                self._current.state_id == StateId.LISTENING
+                and self._exit_at is not None
+                and now < self._dwell_until
+            )
+            if exit_holding or (
                 self._current.loops
                 and self._current.state_id != StateId.LISTENING
                 and now < self._dwell_until
@@ -180,6 +288,8 @@ class PillController(QObject):
                 self._label = req.label
                 self._settled_emitted = False
                 self._dwell_until = 0.0
+                if req.state_id == StateId.LISTENING:
+                    self._activate_pending_on_listening(now)
             else:
                 self._incoming = _STATE_FACTORIES[req.state_id]()
                 self._incoming_started = now
@@ -204,15 +314,22 @@ class PillController(QObject):
         base_ctx: RenderContext,
         dpr: float = 1.0,
     ) -> None:
+        hf_frame = self._build_hands_free_frame(now)
         if self._incoming is not None:
             p = (now - self._trans_started) / TRANSITION_SECONDS
             old_ctx = replace(
-                base_ctx, progress=self._progress, label_override=self._label
+                base_ctx,
+                progress=self._progress,
+                label_override=self._label,
+                clock_seconds=now,
+                hands_free=hf_frame,
             )
             new_ctx = replace(
                 base_ctx,
                 progress=self._incoming_progress,
                 label_override=self._incoming_label,
+                clock_seconds=now,
+                hands_free=hf_frame,
             )
             self._transition.paint(
                 painter,
@@ -227,5 +344,11 @@ class PillController(QObject):
             )
             return
 
-        ctx = replace(base_ctx, progress=self._progress, label_override=self._label)
+        ctx = replace(
+            base_ctx,
+            progress=self._progress,
+            label_override=self._label,
+            clock_seconds=now,
+            hands_free=hf_frame,
+        )
         self._current.paint(painter, now - self._current_started, ctx)

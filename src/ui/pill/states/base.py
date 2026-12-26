@@ -16,6 +16,7 @@ class StateId(Enum):
     DONE = "done"
     ERROR = "error"
     NO_SPEECH = "no_speech"
+    CANCELLED = "cancelled"
 
 
 class PillState(Protocol):

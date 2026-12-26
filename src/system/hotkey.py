@@ -64,25 +64,59 @@ def _group_status() -> str:
 
 
 class HotkeyListener(QThread):
-    """Monitors Linux input devices for push-to-talk and settings key chords."""
+    """Monitors Linux input devices for push-to-talk, hands-free, and settings chords."""
 
     pressed = Signal()
     released = Signal()
+    released_with_mods = Signal(bool)
+    hands_free_toggled = Signal()
+    hands_free_last_key_double = Signal()
+    escape_pressed = Signal()
     settings_triggered = Signal()
     failed = Signal(str)
 
     def __init__(
-        self, spec: str | None = None, settings_spec: str | None = None
+        self,
+        spec: str | None = None,
+        settings_spec: str | None = None,
+        hands_free_spec: str | None = None,
+        hands_free_mode: str | None = None,
+        double_tap_ms: int | None = None,
+        now_fn: Any = None,
     ) -> None:
         super().__init__()
         self._groups = parse_chord(spec or settings.hotkey)
         self._settings_groups = parse_chord(settings_spec or settings.settings_hotkey)
+        hf_mode = (
+            hands_free_mode if hands_free_mode is not None else settings.hands_free_mode
+        )
+        self._hands_free_mode = hf_mode
+        raw_hf_spec = (
+            hands_free_spec
+            if hands_free_spec is not None
+            else settings.hands_free_hotkey
+        )
+        self._hands_free_groups: list[frozenset[int]] = []
+        if hf_mode == "dedicated_hotkey" and raw_hf_spec:
+            try:
+                self._hands_free_groups = parse_chord(raw_hf_spec)
+            except ValueError:
+                self._hands_free_groups = []
+        tap_ms = (
+            double_tap_ms
+            if double_tap_ms is not None
+            else settings.hands_free_double_tap_ms
+        )
+        self._double_tap_seconds = tap_ms / 1000.0
+        self._now_fn = now_fn or time.monotonic
         self._stop_event = threading.Event()
         self._selector = selectors.DefaultSelector()
         self._devices: dict[str, Any] = {}
         self._held: set[int] = set()
         self._active = False
         self._settings_active = False
+        self._hands_free_active = False
+        self._last_key_released_at: float | None = None
         self._report: list[str] = []
 
     @staticmethod
@@ -158,16 +192,52 @@ class HotkeyListener(QThread):
         except (KeyError, ValueError, OSError):
             pass
         self._held.clear()
+        self._last_key_released_at = None
         self._update()
 
-    def _update(self) -> None:
+    def modifiers_held(self) -> bool:
+        return len(self._groups) > 1 and all(
+            group & self._held for group in self._groups[:-1]
+        )
+
+    def _update(self, trigger_code: int | None = None, is_down: bool = False) -> None:
+        now = self._now_fn()
         active = all(group & self._held for group in self._groups)
+        mods_held = self.modifiers_held()
+        last_group = self._groups[-1] if self._groups else frozenset()
+
         if active and not self._active:
             self._active = True
             self.pressed.emit()
+            if (
+                self._hands_free_mode == "double_last_key"
+                and mods_held
+                and trigger_code in last_group
+                and is_down
+                and self._last_key_released_at is not None
+                and now - self._last_key_released_at <= self._double_tap_seconds
+            ):
+                self._last_key_released_at = None
+                self.hands_free_last_key_double.emit()
         elif not active and self._active:
             self._active = False
+            only_last_key = mods_held and trigger_code in last_group and not is_down
+            if self._hands_free_mode == "double_last_key" and only_last_key:
+                self._last_key_released_at = now
+            else:
+                self._last_key_released_at = None
+            self.released_with_mods.emit(only_last_key)
             self.released.emit()
+        elif not mods_held:
+            self._last_key_released_at = None
+
+        if self._hands_free_groups:
+            hf_active = all(group & self._held for group in self._hands_free_groups)
+            if hf_active and not self._hands_free_active:
+                self._hands_free_active = True
+                self.hands_free_toggled.emit()
+            elif not hf_active and self._hands_free_active:
+                self._hands_free_active = False
 
         settings_active = all(group & self._held for group in self._settings_groups)
         if settings_active and not self._settings_active:
@@ -180,15 +250,18 @@ class HotkeyListener(QThread):
         assert ecodes is not None
         if event.type != ecodes.EV_KEY or event.value == 2:
             return
-        if event.value == 1:
+        is_down = event.value == 1
+        if is_down:
             self._held.add(event.code)
+            if event.code == ecodes.KEY_ESC:
+                self.escape_pressed.emit()
         else:
             self._held.discard(event.code)
-        self._update()
+        self._update(trigger_code=event.code, is_down=is_down)
 
     def stop(self) -> None:
         self._stop_event.set()
-        self.wait(1000)
+        self.wait(3000)
 
     def run(self) -> None:
         if not self._devices:

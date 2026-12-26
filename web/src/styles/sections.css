@@ -41,6 +41,7 @@
   text-align: center;
   font-size: 18px;
   line-height: 1.55;
+  text-wrap: pretty;
   opacity: 0.85;
 }
 
@@ -58,12 +59,12 @@
   text-decoration: none;
   transition:
     transform 160ms var(--ease-out),
-    background-color 160ms ease;
+    background-color 160ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ld-btn:hover {
-    transform: scale(0.985);
+    transform: translateY(-1px);
   }
 }
 
@@ -1526,18 +1527,28 @@
   padding: 26px 24px;
   position: relative;
   border-top: 2px solid var(--ld-line);
-  transition: background-color 0.15s;
+  border-radius: 20px;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
 }
 
-.ld-uses article:hover {
-  background: #d7fcd9;
-  border-radius: 20px;
+@media (hover: hover) and (pointer: fine) {
+  .ld-uses article:hover {
+    background: #d7fcd9;
+    border-top-color: transparent;
+  }
 }
 
 .ld-uses h3 {
   font-family: var(--ld-display);
   font-size: 23px;
   margin-bottom: 8px;
+}
+
+.ld-uses p {
+  line-height: 1.55;
+  text-wrap: pretty;
 }
 
 /* privacy toggle */
@@ -1571,7 +1582,14 @@
   position: relative;
   font: 800 0.52em var(--ld-display);
   color: #06162a;
-  transition: background-color 200ms var(--ease-out);
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+.ld-tg:active {
+  transform: scale(0.95);
 }
 
 .ld-tg i {
@@ -1737,11 +1755,14 @@
 .ld-open li b {
   display: block;
   font: 800 24px var(--ld-display);
+  font-variant-numeric: tabular-nums;
 }
 
 .ld-open li span {
-  opacity: 0.7;
+  opacity: 0.72;
   font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 
 /* faq */
@@ -1769,6 +1790,12 @@
     content-visibility 220ms allow-discrete;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .ld-faq details::details-content {
+    transition: none;
+  }
+}
+
 .ld-faq details[open]::details-content {
   block-size: auto;
   opacity: 1;
@@ -1777,11 +1804,25 @@
 .ld-faq summary {
   cursor: pointer;
   font-weight: 700;
+  user-select: none;
+  transition: opacity 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ld-faq summary:hover {
+    opacity: 0.78;
+  }
+}
+
+.ld-faq summary:active {
+  opacity: 0.65;
 }
 
 .ld-faq details p {
   margin-top: 12px;
   font-size: 15px;
+  line-height: 1.58;
+  text-wrap: pretty;
 }
 
 .ld-faq h2 {

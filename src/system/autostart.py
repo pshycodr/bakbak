@@ -13,9 +13,10 @@ def is_supported() -> bool:
 
 
 def _desktop_path() -> Path:
-    base = Path(
-        QStandardPaths.writableLocation(QStandardPaths.StandardLocation.ConfigLocation)
+    raw = QStandardPaths.writableLocation(
+        QStandardPaths.StandardLocation.ConfigLocation
     )
+    base = Path(raw) if raw else Path.home() / ".config"
     return base / "autostart" / "bakbak.desktop"
 
 
@@ -23,11 +24,11 @@ def _exec_line() -> str:
     appimage = os.environ.get("APPIMAGE")
     if appimage:
         return f'"{appimage}"'
+    if is_frozen():
+        return f'"{Path(sys.executable).resolve()}"'
     exe = shutil.which("bakbak")
     if exe:
         return f'"{exe}"'
-    if is_frozen():
-        return f'"{Path(sys.executable).resolve()}"'
     main_py = Path(__file__).resolve().parents[1] / "main.py"
     return f'"{sys.executable}" "{main_py}"'
 
@@ -52,6 +53,8 @@ def sync_autostart(enabled: bool) -> None:
         f"Exec={_exec_line()}\n"
         "Icon=bakbak\n"
         "Terminal=false\n"
+        "Hidden=false\n"
+        "StartupNotify=false\n"
         "X-GNOME-Autostart-enabled=true\n"
     )
     path.write_text(content, encoding="utf-8")

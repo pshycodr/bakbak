@@ -125,6 +125,74 @@ class GeneralPage(QWidget):
         )
         input_card.add_row(self.settings_hotkey_row)
 
+        self.hands_free_mode_combo = self._make_combo()
+        self.hands_free_mode_combo.addItem(
+            "Double-tap push-to-talk shortcut", "double_full"
+        )
+        self.hands_free_mode_combo.addItem(
+            "Double-tap last key (hold modifiers)", "double_last_key"
+        )
+        self.hands_free_mode_combo.addItem("Dedicated hotkey", "dedicated_hotkey")
+        self.hands_free_mode_combo.addItem("Off", "off")
+        self.hands_free_mode_combo.currentIndexChanged.connect(
+            self._on_hands_free_mode_changed
+        )
+        input_card.add_row(
+            SettingRow(
+                "Hands-free trigger",
+                "Lock recording on so you can use your desktop freely. Press the hotkey again to stop and paste.",
+                self.hands_free_mode_combo,
+            )
+        )
+
+        self.hands_free_hotkey_recorder = ShortcutRecorder("ctrl+alt+h")
+        self.hands_free_hotkey_recorder.shortcut_changed.connect(self._on_changed)
+        self.hands_free_hotkey_recorder.validation_failed.connect(
+            self._show_hands_free_hotkey_error
+        )
+        self.hands_free_hotkey_row = SettingRow(
+            "Hands-free shortcut",
+            "Press once to start hands-free dictation, press again to stop and paste.",
+            self.hands_free_hotkey_recorder,
+        )
+        input_card.add_row(self.hands_free_hotkey_row)
+
+        self.hands_free_cancel_combo = self._make_combo()
+        self.hands_free_cancel_combo.addItem("Double-tap Esc", "double_esc")
+        self.hands_free_cancel_combo.addItem("Single-tap Esc", "single_esc")
+        self.hands_free_cancel_combo.currentIndexChanged.connect(self._on_changed)
+        self.hands_free_cancel_row = SettingRow(
+            "Cancel hands-free",
+            "Discard the current hands-free recording without pasting.",
+            self.hands_free_cancel_combo,
+        )
+        input_card.add_row(self.hands_free_cancel_row)
+
+        self.hands_free_max_spin = QSpinBox()
+        self.hands_free_max_spin.setRange(1, 60)
+        self.hands_free_max_spin.setSuffix(" min")
+        self.hands_free_max_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.hands_free_max_spin.valueChanged.connect(self._on_changed)
+        self.hands_free_max_row = SettingRow(
+            "Maximum hands-free length",
+            "Safety stop that finishes and pastes after this duration.",
+            self.hands_free_max_spin,
+        )
+        input_card.add_row(self.hands_free_max_row)
+
+        self.hands_free_tap_spin = QSpinBox()
+        self.hands_free_tap_spin.setRange(150, 1000)
+        self.hands_free_tap_spin.setSingleStep(50)
+        self.hands_free_tap_spin.setSuffix(" ms")
+        self.hands_free_tap_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.hands_free_tap_spin.valueChanged.connect(self._on_changed)
+        self.hands_free_tap_row = SettingRow(
+            "Double-tap window",
+            "Maximum gap between taps to enter hands-free mode.",
+            self.hands_free_tap_spin,
+        )
+        input_card.add_row(self.hands_free_tap_row)
+
         self.auto_paste_toggle = self._make_toggle()
         self.auto_paste_toggle.toggled.connect(self._on_changed)
         input_card.add_row(
@@ -339,6 +407,20 @@ class GeneralPage(QWidget):
     def _show_settings_hotkey_error(self, message: str) -> None:
         self.settings_hotkey_row.set_status_note(message)
 
+    def _show_hands_free_hotkey_error(self, message: str) -> None:
+        self.hands_free_hotkey_row.set_status_note(message)
+
+    def _on_hands_free_mode_changed(self, *_args) -> None:
+        self._update_hands_free_visibility()
+        self._on_changed()
+
+    def _update_hands_free_visibility(self) -> None:
+        mode = self.hands_free_mode_combo.currentData() or "double_full"
+        self.hands_free_hotkey_row.setVisible(mode == "dedicated_hotkey")
+        self.hands_free_cancel_row.setVisible(mode != "off")
+        self.hands_free_max_row.setVisible(mode != "off")
+        self.hands_free_tap_row.setVisible(mode in ("double_full", "double_last_key"))
+
     def _confirm_reset(self) -> None:
         reply = QMessageBox.question(
             self,
@@ -376,6 +458,26 @@ class GeneralPage(QWidget):
                 self.settings_hotkey_recorder.setToolTip("")
             self.settings_hotkey_row.set_status_note("")
 
+            hf = draft["hands_free"]
+            hf_mode_idx = self.hands_free_mode_combo.findData(hf["mode"])
+            self.hands_free_mode_combo.setCurrentIndex(max(hf_mode_idx, 0))
+            self.hands_free_hotkey_recorder.set_shortcut(hf["hotkey"])
+            self.hands_free_hotkey_row.set_env_locked(
+                settings.env_override("hands_free_hotkey")
+            )
+            if settings.env_override("hands_free_hotkey"):
+                self.hands_free_hotkey_recorder.setToolTip(
+                    f"Overridden by {settings.env_override('hands_free_hotkey')}."
+                )
+            else:
+                self.hands_free_hotkey_recorder.setToolTip("")
+            self.hands_free_hotkey_row.set_status_note("")
+            hf_cancel_idx = self.hands_free_cancel_combo.findData(hf["cancel_mode"])
+            self.hands_free_cancel_combo.setCurrentIndex(max(hf_cancel_idx, 0))
+            self.hands_free_max_spin.setValue(int(hf.get("max_minutes", 10)))
+            self.hands_free_tap_spin.setValue(int(hf.get("double_tap_ms", 400)))
+            self._update_hands_free_visibility()
+
             self.auto_paste_toggle.setChecked(bool(draft["auto_paste"]))
             p_idx = self.paste_combo.findData(list(draft["paste_modifiers"]))
             self.paste_combo.setCurrentIndex(max(p_idx, 0))
@@ -410,6 +512,16 @@ class GeneralPage(QWidget):
             draft["hotkey"] = self.hotkey_recorder._shortcut
         if not settings.env_override("settings_hotkey"):
             draft["settings_hotkey"] = self.settings_hotkey_recorder._shortcut
+        draft["hands_free"]["mode"] = (
+            self.hands_free_mode_combo.currentData() or "double_full"
+        )
+        if not settings.env_override("hands_free_hotkey"):
+            draft["hands_free"]["hotkey"] = self.hands_free_hotkey_recorder._shortcut
+        draft["hands_free"]["cancel_mode"] = (
+            self.hands_free_cancel_combo.currentData() or "double_esc"
+        )
+        draft["hands_free"]["max_minutes"] = self.hands_free_max_spin.value()
+        draft["hands_free"]["double_tap_ms"] = self.hands_free_tap_spin.value()
         draft["auto_paste"] = self.auto_paste_toggle.isChecked()
         draft["paste_modifiers"] = self.paste_combo.currentData() or ["ctrl"]
         draft["start_at_login"] = self.start_login_toggle.isChecked()

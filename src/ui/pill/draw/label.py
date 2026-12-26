@@ -28,16 +28,20 @@ def draw_label(
     text: str,
     alpha: float = 1.0,
     color: QColor | None = None,
+    dy: float = 0.0,
 ) -> None:
     if not ctx.show_label or not text or alpha <= 0.0:
         return
 
+    rect = label_rect()
+    if dy != 0.0:
+        rect = rect.translated(0.0, dy)
     painter.save()
     painter.setOpacity(clamp(alpha))
     painter.setFont(_LABEL_FONT)
     painter.setPen(color if color is not None else ctx.theme.fg)
     painter.drawText(
-        label_rect(),
+        rect,
         int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
         text,
     )

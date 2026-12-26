@@ -56,6 +56,7 @@ class DownloadManager(AsyncDownloadManager):
         super().__init__(Path.home() / ".cache" / "huggingface", parent=parent)
         self._had_failure = False
         self._last_error = ""
+        self._progress_by_id: dict[str, tuple[int, int]] = {}
         self.progress.connect(self._on_child_progress)
         self.state_changed.connect(self._on_child_state)
         self.queue_finished.connect(self._on_child_finished)
@@ -75,6 +76,9 @@ class DownloadManager(AsyncDownloadManager):
         self.set_models_dir(models_dir)
         self._had_failure = False
         self._last_error = ""
+        self._progress_by_id = {
+            str(spec.model_id): (0, int(spec.approx_bytes)) for spec in specs
+        }
         if not specs:
             self.finished.emit(True, "")
             return
@@ -85,14 +89,24 @@ class DownloadManager(AsyncDownloadManager):
         del timeout_ms
         return True
 
+    def _emit_overall_progress(self) -> None:
+        done_sum = sum(pair[0] for pair in self._progress_by_id.values())
+        total_sum = sum(pair[1] for pair in self._progress_by_id.values())
+        self.overall_progress.emit(done_sum, total_sum)
+
     def _on_child_progress(
         self, model_id: str, done: int, total: int, speed: float, eta: int
     ) -> None:
-        del model_id, speed, eta
-        self.overall_progress.emit(done, total)
+        del speed, eta
+        _, prev_total = self._progress_by_id.get(model_id, (0, 0))
+        self._progress_by_id[model_id] = (done, max(prev_total, total))
+        self._emit_overall_progress()
 
     def _on_child_state(self, model_id: str, state: str, message: str) -> None:
-        del model_id
+        if state == "installed" and model_id in self._progress_by_id:
+            _, prev_total = self._progress_by_id[model_id]
+            self._progress_by_id[model_id] = (prev_total, prev_total)
+            self._emit_overall_progress()
         if state == "failed":
             self._had_failure = True
             self._last_error = message

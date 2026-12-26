@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import urlparse
 
-from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 from models.download.verifier import SlicedHashVerifier
@@ -13,6 +13,21 @@ from schemas.models import RegistryEntry, RegistryFile
 
 _DEFAULT_ALLOWED_SUFFIXES = (".huggingface.co", ".hf.co")
 _DEFAULT_ALLOWED_EXACT = {"huggingface.co"}
+TRANSFER_TIMEOUT_MS = 60_000
+MAX_TRANSIENT_RETRIES = 2
+TRANSIENT_RETRY_DELAY_MS = 500
+_TRANSIENT_NETWORK_ERRORS = (
+    QNetworkReply.NetworkError.TimeoutError,
+    QNetworkReply.NetworkError.RemoteHostClosedError,
+    QNetworkReply.NetworkError.TemporaryNetworkFailureError,
+    QNetworkReply.NetworkError.NetworkSessionFailedError,
+)
+
+
+def _is_transient_failure(err: QNetworkReply.NetworkError, status: object) -> bool:
+    if isinstance(status, int) and status >= 500:
+        return True
+    return err in _TRANSIENT_NETWORK_ERRORS
 
 
 def is_allowed_url(url_str: str, extra_hosts: tuple[str, ...] = ()) -> bool:
@@ -63,6 +78,7 @@ class ModelTransfer(QObject):
         self._cancelled = False
         self._started_at = 0.0
         self._redirects = 0
+        self._transient_retries = 0
         self._cur_part: Path | None = None
         self._cur_meta: Path | None = None
         self._cur_final: Path | None = None
@@ -102,9 +118,10 @@ class ModelTransfer(QObject):
             if p is not None and p.exists():
                 p.unlink(missing_ok=True)
 
-    def _fail(self, message: str) -> None:
+    def _fail(self, message: str, *, keep_part: bool = False) -> None:
         self._close_fp()
-        self._cleanup_current_part()
+        if not keep_part:
+            self._cleanup_current_part()
         self.state_changed.emit(self.entry.id, "failed", message)
         self.finished.emit(self.entry.id, False, message)
 
@@ -135,10 +152,28 @@ class ModelTransfer(QObject):
         self._cur_final = final
         self._cur_part = part
         self._cur_meta = meta
+        self._transient_retries = 0
+        self._begin_file_attempt(mf, part, meta)
+
+    def _retry_current_file(self) -> None:
+        if self._cancelled or self._file_idx >= len(self.entry.files):
+            return
+        if self._cur_part is None or self._cur_meta is None:
+            return
+        self._begin_file_attempt(
+            self.entry.files[self._file_idx], self._cur_part, self._cur_meta
+        )
+
+    def _begin_file_attempt(self, mf: RegistryFile, part: Path, meta: Path) -> None:
         url = _hf_file_url(self.entry, mf.path, self._base_url)
         offset = self._resume_offset(part, meta, url, mf.size)
         self._current_file_offset = offset
         self._redirects = 0
+        if mf.size > 0 and offset == mf.size:
+            self._emit_progress()
+            self.state_changed.emit(self.entry.id, "verifying", "")
+            self._verifier.start(part, mf.size, mf.sha256)
+            return
         self._send_request(url, offset)
 
     def _resume_offset(
@@ -153,15 +188,18 @@ class ModelTransfer(QObject):
         if info.get("url") != url or info.get("size") != expected_size:
             return 0
         size = part.stat().st_size
-        if 0 < size < expected_size:
-            return size
-        return 0
+        if size <= 0:
+            return 0
+        if expected_size > 0 and size > expected_size:
+            return 0
+        return size
 
     def _send_request(self, url_str: str, offset: int) -> None:
         if not is_allowed_url(url_str, self._extra_hosts):
             self._fail(f"Blocked untrusted download host: {urlparse(url_str).hostname}")
             return
         req = QNetworkRequest(QUrl(url_str))
+        req.setTransferTimeout(TRANSFER_TIMEOUT_MS)
         req.setAttribute(
             QNetworkRequest.Attribute.RedirectPolicyAttribute,
             QNetworkRequest.RedirectPolicy.ManualRedirectPolicy,
@@ -258,8 +296,20 @@ class ModelTransfer(QObject):
         if err != QNetworkReply.NetworkError.NoError or (
             isinstance(status, int) and status >= 400
         ):
+            if (
+                _is_transient_failure(err, status)
+                and self._transient_retries < MAX_TRANSIENT_RETRIES
+            ):
+                self._transient_retries += 1
+                delay_ms = TRANSIENT_RETRY_DELAY_MS * self._transient_retries
+                QTimer.singleShot(delay_ms, self._retry_current_file)
+                return
             msg = f"HTTP {status}: {err_str}" if isinstance(status, int) else err_str
-            self._fail(msg)
+            is_http_client_error = isinstance(status, int) and 400 <= status < 500
+            is_resumable = (
+                err != QNetworkReply.NetworkError.NoError and not is_http_client_error
+            ) or (isinstance(status, int) and status >= 500)
+            self._fail(msg, keep_part=is_resumable)
             return
         mf = self.entry.files[self._file_idx]
         assert self._cur_part is not None

@@ -55,6 +55,8 @@ class PillTheme:
     ink: QColor
     body: QColor
     body_stroke: QColor | None
+    shadow: QColor
+    acc_text: QColor
 
 
 DARK_PILL = PillTheme(
@@ -72,6 +74,8 @@ DARK_PILL = PillTheme(
     ink=QColor(INK),
     body=QColor(CREAM),
     body_stroke=None,
+    shadow=_rgba(80, 239, 167, 0.22),
+    acc_text=QColor(MINT),
 )
 
 LIGHT_PILL = PillTheme(
@@ -89,6 +93,8 @@ LIGHT_PILL = PillTheme(
     ink=QColor(INK),
     body=QColor(WHITE),
     body_stroke=_rgba(6, 22, 42, 0.20),
+    shadow=_rgba(6, 22, 42, 0.16),
+    acc_text=QColor("#1F8A4C"),
 )
 
 

@@ -18,10 +18,13 @@ STRUCTURE_OPTIONS = ("prose", "lists")
 CONTEXT_OPTIONS = ("general", "email")
 THEME_OPTIONS = ("system", "dark", "light")
 ENGLISH_ENGINE_OPTIONS = ("whisper", "hima")
+HANDS_FREE_MODES = ("double_full", "double_last_key", "dedicated_hotkey", "off")
+HANDS_FREE_CANCEL_MODES = ("double_esc", "single_esc")
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
     "settings_hotkey": "BAKBAK_SETTINGS_HOTKEY",
+    "hands_free_hotkey": "BAKBAK_HANDS_FREE_HOTKEY",
     "enabled_languages": "BAKBAK_LANGUAGES",
 }
 
@@ -82,6 +85,13 @@ def _defaults() -> dict[str, Any]:
         },
         "pill": {
             "show_label": True,
+        },
+        "hands_free": {
+            "mode": "double_full",
+            "hotkey": "ctrl+alt+h",
+            "cancel_mode": "double_esc",
+            "double_tap_ms": 400,
+            "max_minutes": 10,
         },
         "setup": {
             "completed": False,
@@ -201,6 +211,29 @@ def _sanitize(
     pill = data.get("pill")
     if isinstance(pill, dict) and isinstance(pill.get("show_label"), bool):
         out["pill"]["show_label"] = pill["show_label"]
+
+    hands_free = data.get("hands_free")
+    if isinstance(hands_free, dict):
+        if hands_free.get("mode") in HANDS_FREE_MODES:
+            out["hands_free"]["mode"] = hands_free["mode"]
+        if isinstance(hands_free.get("hotkey"), str) and hands_free["hotkey"].strip():
+            out["hands_free"]["hotkey"] = hands_free["hotkey"].strip()
+        if hands_free.get("cancel_mode") in HANDS_FREE_CANCEL_MODES:
+            out["hands_free"]["cancel_mode"] = hands_free["cancel_mode"]
+        tap_ms = hands_free.get("double_tap_ms")
+        if (
+            isinstance(tap_ms, int)
+            and not isinstance(tap_ms, bool)
+            and 150 <= tap_ms <= 1000
+        ):
+            out["hands_free"]["double_tap_ms"] = tap_ms
+        max_min = hands_free.get("max_minutes")
+        if (
+            isinstance(max_min, int)
+            and not isinstance(max_min, bool)
+            and 1 <= max_min <= 60
+        ):
+            out["hands_free"]["max_minutes"] = max_min
 
     setup = data.get("setup")
     if isinstance(setup, dict) and isinstance(setup.get("completed"), bool):
@@ -325,6 +358,16 @@ class Settings:
                 merged["ui"]["theme"] = value
             elif key == "pill_show_label":
                 merged["pill"]["show_label"] = value
+            elif key == "hands_free_mode":
+                merged["hands_free"]["mode"] = value
+            elif key == "hands_free_hotkey":
+                merged["hands_free"]["hotkey"] = value
+            elif key == "hands_free_cancel_mode":
+                merged["hands_free"]["cancel_mode"] = value
+            elif key == "hands_free_double_tap_ms":
+                merged["hands_free"]["double_tap_ms"] = value
+            elif key == "hands_free_max_minutes":
+                merged["hands_free"]["max_minutes"] = value
             elif key == "setup_completed":
                 merged["setup"]["completed"] = value
             else:
@@ -448,6 +491,27 @@ class Settings:
     @property
     def pill_show_label(self) -> bool:
         return bool(self._data["pill"]["show_label"])
+
+    @property
+    def hands_free_mode(self) -> str:
+        return str(self._data["hands_free"]["mode"])
+
+    @property
+    def hands_free_hotkey(self) -> str:
+        env = os.environ.get("BAKBAK_HANDS_FREE_HOTKEY", "").strip()
+        return env or str(self._data["hands_free"]["hotkey"])
+
+    @property
+    def hands_free_cancel_mode(self) -> str:
+        return str(self._data["hands_free"]["cancel_mode"])
+
+    @property
+    def hands_free_double_tap_ms(self) -> int:
+        return int(self._data["hands_free"]["double_tap_ms"])
+
+    @property
+    def hands_free_max_minutes(self) -> int:
+        return int(self._data["hands_free"]["max_minutes"])
 
     @property
     def setup_completed(self) -> bool:

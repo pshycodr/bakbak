@@ -157,6 +157,10 @@ def local_model_dir(models_dir: Path, spec: ModelSpec) -> Path:
     return models_dir / "local" / repo_slug(spec.repo)
 
 
+def managed_model_dir(models_dir: Path, spec: ModelSpec) -> Path:
+    return models_dir / f"{spec.model_id}@{spec.revision}"
+
+
 def _hub_snapshots(models_dir: Path, spec: ModelSpec) -> list[Path]:
     snap_root = models_dir / "hub" / f"models--{repo_slug(spec.repo)}" / "snapshots"
     if not snap_root.is_dir():
@@ -173,6 +177,9 @@ def _has_all_files(root: Path, files: tuple[ModelFile, ...]) -> bool:
 
 
 def resolve_model_dir(models_dir: Path, spec: ModelSpec) -> Path | None:
+    managed_dir = managed_model_dir(models_dir, spec)
+    if _has_all_files(managed_dir, spec.files):
+        return managed_dir
     local_dir = local_model_dir(models_dir, spec)
     if _has_all_files(local_dir, spec.files):
         return local_dir
@@ -183,6 +190,9 @@ def resolve_model_dir(models_dir: Path, spec: ModelSpec) -> Path | None:
 
 
 def resolve_model_file(models_dir: Path, spec: ModelSpec, rel_path: str) -> Path | None:
+    managed_file = managed_model_dir(models_dir, spec) / rel_path
+    if managed_file.is_file() and managed_file.stat().st_size > 0:
+        return managed_file
     local_file = local_model_dir(models_dir, spec) / rel_path
     if local_file.is_file() and local_file.stat().st_size > 0:
         return local_file
@@ -274,6 +284,9 @@ def validate_models_dir(
 
 
 def remove_model_files(models_dir: Path, spec: ModelSpec) -> None:
+    managed_dir = managed_model_dir(models_dir, spec)
+    if managed_dir.exists():
+        shutil.rmtree(managed_dir, ignore_errors=True)
     local_dir = local_model_dir(models_dir, spec)
     if local_dir.exists():
         shutil.rmtree(local_dir, ignore_errors=True)
@@ -295,3 +308,10 @@ def move_models(src_dir: Path, dst_dir: Path) -> None:
             if target.exists():
                 continue
             shutil.move(str(item), str(target))
+    for item in src_dir.iterdir():
+        if not item.is_dir() or "@" not in item.name:
+            continue
+        target = dst_dir / item.name
+        if target.exists():
+            continue
+        shutil.move(str(item), str(target))

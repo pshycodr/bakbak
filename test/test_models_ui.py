@@ -36,7 +36,15 @@ class ModelsUiTests(unittest.TestCase):
             }
         )
         page.resize(724, 680)
+        self.addCleanup(self._dispose_page, mgr, page)
         return mgr, page
+
+    @staticmethod
+    def _dispose_page(mgr: AsyncDownloadManager, page: ModelsPage) -> None:
+        page.close()
+        page.deleteLater()
+        mgr.deleteLater()
+        QApplication.processEvents()
 
     def test_section_grouping_hides_empty_and_unknown_shows_dash(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
