@@ -5,7 +5,14 @@ import time
 
 from constants.settings import settings
 
-_KEYCODES = {"ctrl": 29, "shift": 42, "alt": 56}
+_KEYCODES = {
+    "ctrl": 29,
+    "shift": 42,
+    "alt": 56,
+    "super": 125,
+    "meta": 125,
+    "win": 125,
+}
 _KEY_V = 47
 
 
@@ -56,12 +63,21 @@ def _paste_commands() -> list[list[str]]:
     for mod in reversed(mods):
         wtype.extend(["-m", mod])
 
-    keys = [f"{_KEYCODES[mod]}:1" for mod in mods] + [f"{_KEY_V}:1", f"{_KEY_V}:0"]
-    keys.extend(f"{_KEYCODES[mod]}:0" for mod in reversed(mods))
-    ydotool = ["ydotool", "key", *keys]
-
     xdotool = ["xdotool", "key", "+".join([*mods, "v"])]
-    return [wtype, ydotool, xdotool] if _is_wayland() else [xdotool, ydotool, wtype]
+    commands = [wtype, xdotool]
+    if all(mod in _KEYCODES for mod in mods):
+        keys = [f"{_KEYCODES[mod]}:1" for mod in mods] + [
+            f"{_KEY_V}:1",
+            f"{_KEY_V}:0",
+        ]
+        keys.extend(f"{_KEYCODES[mod]}:0" for mod in reversed(mods))
+        ydotool = ["ydotool", "key", *keys]
+        commands = (
+            [wtype, ydotool, xdotool] if _is_wayland() else [xdotool, ydotool, wtype]
+        )
+    elif not _is_wayland():
+        commands = [xdotool, wtype]
+    return commands
 
 
 def paste() -> bool:
