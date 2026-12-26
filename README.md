@@ -41,7 +41,8 @@ BakBak is a local voice dictation app for Linux. Hold a global shortcut (`ctrl+a
 
 ## Features
 
-- **Push-to-talk floating pill:** Non-focus-stealing overlay with live audio level animation and typewriter live transcript above the pill.
+- **Push-to-talk and hands-free dictation:** Non-focus-stealing floating pill with live audio level animation, typewriter transcript, hands-free mode (double-tap last key or dedicated hotkey), maximum length setting, and `Esc` cancel.
+- **Redesigned onboarding wizard:** Guided first-run setup for languages, model selection, native desktop portal folder picking, resumable model downloads with live speed/ETA, and a mini runner game while downloading.
 - **Per-language model routing:** Assign separate models for English, Indian languages, and other languages from the Models page.
 - **Noise cleanup:** Studio (`clear-studio.onnx`) and Natural (`clear-natural.onnx`) speech enhancement modes.
 - **English formatting:** Optional local formatting and punctuation cleanup with S1-mini (`s1-mini-q4_k_m.gguf`) on English transcripts.

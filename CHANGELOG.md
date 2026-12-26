@@ -2,6 +2,26 @@
 
 All notable changes to BakBak are documented in this file.
 
+## [1.1.0] - 2026-12-26
+
+### Added
+
+- Hands-free dictation mode with configurable trigger (`double_last_key` or `dedicated_hotkey`), double-tap timing window, maximum recording length, and `Esc` cancellation.
+- New pill animations for hands-free mode: armed keycap hint, lift-off sparks, label swap, and cancel shake.
+- Redesigned first-run onboarding wizard with language selection, model selection page, details drawer, cancel confirmation modal, native Linux XDG Desktop Portal folder picker (`QtDBus`), and a mini runner game while models download.
+- Bundled SIL OFL onboarding fonts (`Anek` scripts, `Bricolage Grotesque`, `Figtree`) and mascot assets.
+- Hands-free preview tool (`tools/hands_free_preview.py`).
+
+### Fixed
+
+- Model resolution across pipeline, cleaner, formatter, and catalog for both registry-managed (`<registry_id>@<sha>`) and legacy (`<spec.model_id>@<revision>`) directories (fixes "Model not installed" errors and stuck setup completion after download on `.deb`, `.rpm`, and AppImage).
+- Download reliability: explicit 60 s transfer idle timeout, automatic retry with backoff on transient network errors/timeouts, working `.part` resume for unknown sizes (`expected_size == 0`) and direct verification when already complete, preserved `.part` files on resumable failures, and aggregated `overall_progress` in `DownloadManager`.
+- Second-instance guard: launching `bakbak` while already running now pings the existing instance and exits instead of taking over the IPC socket and running a duplicate hotkey listener.
+- `super`/`meta`/`win` paste modifier support in `ydotool` command construction, plus guard against unknown modifiers.
+- Autostart sync on startup, fallback config path, and frozen binary preference.
+- Hotkey listener session-stop guard and safe retirement of running listener threads.
+- Qt widget/manager cleanup in UI and download unit tests to prevent offscreen `SIGSEGV` crashes in CI.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
