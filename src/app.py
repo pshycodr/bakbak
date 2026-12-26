@@ -383,7 +383,10 @@ def run_live(open_settings: bool = False) -> int:
     app.setWindowIcon(app_icon())
     app.setQuitOnLastWindowClosed(False)
 
-    if open_settings and notify_running("settings"):
+    command = "settings" if open_settings else "ping"
+    if notify_running(command):
+        if not open_settings:
+            print("BakBak is already running.", flush=True)
         return 0
 
     live = LiveApp(build_pipeline())
