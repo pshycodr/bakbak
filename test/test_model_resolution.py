@@ -98,6 +98,7 @@ class ModelResolutionTests(unittest.TestCase):
             meta.write_text(json.dumps({"url": url, "size": 0}), encoding="utf-8")
             mgr = DownloadManager()
             transfer = ModelTransfer(entry, dest, mgr._nam)
+            self.addCleanup(self._dispose_qt_objects, transfer, mgr)
             self.assertEqual(transfer._resume_offset(part, meta, url, 0), 6)
             meta.write_text(json.dumps({"url": url, "size": 6}), encoding="utf-8")
             self.assertEqual(transfer._resume_offset(part, meta, url, 6), 6)
@@ -106,6 +107,7 @@ class ModelResolutionTests(unittest.TestCase):
 
     def test_download_manager_aggregates_overall_progress(self) -> None:
         mgr = DownloadManager()
+        self.addCleanup(self._dispose_qt_objects, mgr)
         events: list[tuple[int, int]] = []
         mgr.overall_progress.connect(lambda done, total: events.append((done, total)))
         mgr._progress_by_id = {"whisper": (0, 500), "clear": (0, 100)}
@@ -113,3 +115,11 @@ class ModelResolutionTests(unittest.TestCase):
         mgr._on_child_progress("whisper", 250, 500, 10.0, 25)
         mgr._on_child_state("clear", "installed", "")
         self.assertEqual(events, [(50, 600), (300, 600), (350, 600)])
+
+    @staticmethod
+    def _dispose_qt_objects(*objects: object) -> None:
+        for obj in objects:
+            delete_later = getattr(obj, "deleteLater", None)
+            if callable(delete_later):
+                delete_later()
+        QApplication.processEvents()
