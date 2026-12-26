@@ -21,6 +21,11 @@ _VALID_CATEGORIES = {"transcription", "formatter", "component"}
 _VALID_STATUSES = {"verified", "experimental", "unavailable"}
 _VALID_MODES = {"offline", "streaming"}
 _VALID_RAM_SOURCES = {"measured", "estimated", "unknown"}
+_LEGACY_MODEL_IDS: dict[str, str] = {
+    "hima": "hima-asr-onnx-int8",
+    "detector": "language-detector",
+    "s1-mini": "s1-mini",
+}
 
 
 def _require_dict(obj: object, ctx: str) -> dict[str, object]:
@@ -197,5 +202,62 @@ def index_registry(entries: Sequence[RegistryEntry]) -> dict[str, RegistryEntry]
 def get_entry(entries: Sequence[RegistryEntry], model_id: str) -> RegistryEntry | None:
     for entry in entries:
         if entry.id == model_id:
+            return entry
+    return None
+
+
+def resolve_registry_id(
+    model_id: str,
+    whisper_model: str = "small.en",
+    clear_file: str = "clear-studio.onnx",
+) -> str:
+    if model_id == "whisper":
+        return f"whisper-{whisper_model}"
+    if model_id == "clear":
+        return clear_file.removesuffix(".onnx")
+    return _LEGACY_MODEL_IDS.get(model_id, model_id)
+
+
+def resolve_registry_entry(
+    entries: Sequence[RegistryEntry],
+    model_id: str,
+    whisper_model: str = "small.en",
+    clear_file: str = "clear-studio.onnx",
+) -> RegistryEntry | None:
+    target_id = resolve_registry_id(model_id, whisper_model, clear_file)
+    found = get_entry(entries, target_id)
+    if found is not None:
+        return found
+    if model_id == "clear":
+        return next(
+            (
+                entry
+                for entry in entries
+                if any(file.path == clear_file for file in entry.files)
+            ),
+            None,
+        )
+    return None
+
+
+def match_entry_by_spec(
+    entries: Sequence[RegistryEntry],
+    model_id: str,
+    repo: str,
+    file_paths: Sequence[str],
+) -> RegistryEntry | None:
+    direct = get_entry(entries, model_id)
+    if direct is not None:
+        return direct
+    mapped_id = _LEGACY_MODEL_IDS.get(model_id)
+    if mapped_id is not None:
+        mapped = get_entry(entries, mapped_id)
+        if mapped is not None:
+            return mapped
+    expected_paths = sorted(file_paths)
+    for entry in entries:
+        if entry.source.repo == repo and (
+            sorted(file.path for file in entry.files) == expected_paths
+        ):
             return entry
     return None
