@@ -1,6 +1,6 @@
 export const SITE = {
   name: "BakBak",
-  version: "1.0.0",
+  version: "1.1.0",
   authorLabel: "Anish Roy (pshycodr)",
   authorUrl: "https://github.com/pshycodr",
   license: "GPL-3.0-or-later",

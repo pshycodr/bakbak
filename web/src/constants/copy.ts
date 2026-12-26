@@ -35,7 +35,7 @@ export const SECTION_HEADINGS: SectionHeadings = {
     eyebrow: "Install",
     title: "Up and dictating on Linux in a few minutes.",
     description:
-      "Version 1.0.0 ships as Arch AUR packages, .deb, .rpm, AppImage and a tarball for Linux x86_64.",
+      "Version 1.1.0 ships as Arch AUR packages, .deb, .rpm, AppImage and a tarball for Linux x86_64.",
   },
   platform: {
     eyebrow: "Linux desktop notes",
@@ -55,7 +55,7 @@ export const CTA_COPY = {
   eyebrow: "Ready when you are",
   title: "Stop typing what you can say.",
   description:
-    "Download BakBak 1.0.0 for Linux x86_64, pick your languages, then hold Ctrl + Alt + Space in any text field.",
-  primaryLabel: "Download BakBak 1.0.0",
+    "Download BakBak 1.1.0 for Linux x86_64, pick your languages, then hold Ctrl + Alt + Space in any text field.",
+  primaryLabel: "Download BakBak 1.1.0",
   secondaryLabel: "View source on GitHub",
 } as const;

@@ -47,7 +47,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: "other-os",
     question: "Can I use BakBak on Windows or macOS?",
     answer:
-      "Not yet. BakBak 1.0.0 is built for Linux x86_64 first, with Windows and macOS support planned for the future.",
+      "Not yet. BakBak 1.1.0 is built for Linux x86_64 first, with Windows and macOS support planned for the future.",
   },
   {
     id: "cli",

@@ -190,7 +190,7 @@ export const FACT_ITEMS: FactItem[] = [
   { id: "account", value: "No account", label: "No sign-up, no subscription, no cloud uploads" },
   {
     id: "release",
-    value: "Linux 1.0.0",
+    value: "Linux 1.1.0",
     label: "Built for Arch, Hyprland, Wayland and X11 under GPL-3.0",
   },
 ];
