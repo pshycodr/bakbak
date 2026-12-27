@@ -265,6 +265,30 @@ class ModelResolutionTests(unittest.TestCase):
         )
         self.assertEqual(overall_events, [(large_done, large_total)])
 
+    def test_settings_remove_and_retry_accept_registry_ids(self) -> None:
+        entry = resolve_registry_entry(load_registry(), "whisper-small.en")
+        assert entry is not None
+        with tempfile.TemporaryDirectory() as tmp:
+            models_dir = Path(tmp)
+            target_dir = models_dir / f"{entry.id}@{entry.source.revision}"
+            target_dir.mkdir(parents=True)
+            (target_dir / "model.bin").write_bytes(b"weights")
+            win = SettingsWindow()
+            self.addCleanup(self._dispose_settings_window, win)
+            win._draft["models"]["dir"] = str(models_dir)
+
+            win._on_remove_model("whisper-small.en")
+            self.assertFalse(target_dir.exists())
+
+            started: list[RegistryEntry] = []
+            with patch.object(
+                win._downloader,
+                "start",
+                side_effect=lambda entries, _dir: started.extend(entries),
+            ):
+                win._on_retry_model("whisper-small.en")
+            self.assertEqual([item.id for item in started], ["whisper-small.en"])
+
     @staticmethod
     def _dispose_settings_window(win: SettingsWindow) -> None:
         win.allow_close()
