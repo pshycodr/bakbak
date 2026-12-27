@@ -203,6 +203,28 @@ class ModelsUiTests(unittest.TestCase):
             QApplication.processEvents()
             self.assertFalse(page.has_active_timers())
 
+    def test_cancel_button_inside_ring_cancels_without_opening_drawer(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr, page = self._make_page(Path(tmp))
+            page.show()
+            QApplication.processEvents()
+
+            row = page._rows["whisper-tiny.en"]
+            row.sync_state("downloading")
+            row.set_progress(42, 100, 1000.0, 5)
+            QApplication.processEvents()
+
+            center = row._ring_host.mapTo(row, row._ring_host.rect().center())
+            self.assertIs(row.childAt(center), row._cancel_btn)
+
+            with patch.object(mgr, "cancel_model") as mock_cancel:
+                QTest.mouseClick(row._cancel_btn, Qt.MouseButton.LeftButton)
+                QApplication.processEvents()
+                mock_cancel.assert_called_once_with("whisper-tiny.en")
+            self.assertIsNone(page._open_id)
+            self.assertFalse(page.drawer.isVisible())
+            page.close()
+
     def test_real_settings_window_screenshots(self) -> None:
         out_dir = Path("reports/settings")
         out_dir.mkdir(parents=True, exist_ok=True)
