@@ -13,6 +13,7 @@ class ProgressRing(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._progress: float | None = None
         self._active = False
+        self._theme: dict[str, str] | None = None
         self._elapsed = QElapsedTimer()
         self._timer = QTimer(self)
         self._timer.setInterval(16)
@@ -20,6 +21,10 @@ class ProgressRing(QWidget):
 
     def has_active_timer(self) -> bool:
         return self._timer.isActive()
+
+    def set_theme(self, theme: dict[str, str]) -> None:
+        self._theme = theme
+        self.update()
 
     def set_progress(self, fraction: float | None, active: bool) -> None:
         self._progress = max(0.0, min(1.0, fraction)) if fraction is not None else None
@@ -53,7 +58,7 @@ class ProgressRing(QWidget):
 
     def paintEvent(self, event: QPaintEvent) -> None:
         del event
-        theme = get_theme(settings.theme)
+        theme = self._theme or get_theme(settings.theme)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         margin = 2.5

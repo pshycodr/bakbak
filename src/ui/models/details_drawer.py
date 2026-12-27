@@ -112,6 +112,8 @@ class DetailsDrawer(QFrame):
         self._fits = True
         self._state = "not_installed"
         self._error = ""
+        self._last_progress: float | None = None
+        self._theme: dict[str, str] | None = None
         self._roles: dict[str, str] = {}
         self._enabled_langs: tuple[str, ...] = ("en", "hi", "bn")
         self._tech_static: list[tuple[str, str, str]] = []
@@ -286,9 +288,12 @@ class DetailsDrawer(QFrame):
         if self._entry is not None:
             self.assign_role_requested.emit(role, self._entry.id)
 
-    def refresh_icons(self) -> None:
-        theme = get_theme(settings.theme)
-        self.close_btn.setIcon(svg_icon("close", theme["text"], 16))
+    def refresh_icons(self, theme: dict[str, str] | None = None) -> None:
+        if theme is not None:
+            self._theme = theme
+            self._ring.set_theme(theme)
+        active_theme = self._theme or get_theme(settings.theme)
+        self.close_btn.setIcon(svg_icon("close", active_theme["text"], 16))
         self.close_btn.setIconSize(QSize(16, 16))
         self._sync_action_icon()
 
@@ -303,6 +308,8 @@ class DetailsDrawer(QFrame):
         enabled_languages: tuple[str, ...],
     ) -> None:
         same = self._entry is not None and self._entry.id == entry.id
+        if not same:
+            self._last_progress = None
         self._entry = entry
         self._fits = fits
         self._roles = dict(roles)
@@ -435,8 +442,11 @@ class DetailsDrawer(QFrame):
         if self._entry is None:
             return
         entry = self._entry
+        prev_state = self._state
         self._state = state
         self._error = error
+        if state != "downloading" or prev_state != "downloading":
+            self._last_progress = None
         if roles is not None:
             self._roles = dict(roles)
         if enabled_languages is not None:
@@ -489,16 +499,18 @@ class DetailsDrawer(QFrame):
 
     def set_progress(self, done: int, total: int) -> None:
         frac = (done / total) if total > 0 else 0.0
-        pct = min(100, max(0, round(frac * 100)))
+        clamped = max(0.0, min(1.0, frac))
+        self._last_progress = clamped
+        pct = min(100, max(0, round(clamped * 100)))
         self._dl_pct.setText(f"{pct}%")
         self._dl_pct.show()
         self._ring.show()
-        self._ring.set_progress(frac, True)
+        self._ring.set_progress(clamped, True)
 
     def _sync_action_icon(self) -> None:
         if self._entry is None:
             return
-        theme = get_theme(settings.theme)
+        theme = self._theme or get_theme(settings.theme)
         fg = theme["text"]
         sz = QSize(16, 16)
         self.close_btn.setIcon(svg_icon("close", fg, 16))
@@ -514,10 +526,18 @@ class DetailsDrawer(QFrame):
         ):
             return
         if self._state in ("queued", "downloading"):
-            self._dl_pct.setText("Queued" if self._state == "queued" else "0%")
+            if self._state == "queued":
+                self._dl_pct.setText("Queued")
+                self._ring.set_progress(None, True)
+            elif self._last_progress is not None:
+                pct = min(100, max(0, round(self._last_progress * 100)))
+                self._dl_pct.setText(f"{pct}%")
+                self._ring.set_progress(self._last_progress, True)
+            else:
+                self._dl_pct.setText("0%")
+                self._ring.set_progress(0.0, True)
             self._dl_pct.show()
             self._ring.show()
-            self._ring.set_progress(None if self._state == "queued" else 0.0, True)
             self._action_btn.setIcon(svg_icon("cancel", fg, 16))
             self._action_btn.setToolTip("Cancel download")
             self._action_btn.show()
