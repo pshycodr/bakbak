@@ -165,6 +165,37 @@ class TestHandsFreeHotkeyListener(unittest.TestCase):
         send(ecodes.KEY_H, 0)
         self.assertEqual(toggles, [True])
 
+    def test_invalid_hotkey_falls_back_without_crashing(self) -> None:
+        from constants.config import HOTKEY, SETTINGS_HOTKEY
+        from system.hotkey import parse_chord
+
+        listener = HotkeyListener(
+            spec="ctrl+notakey",
+            settings_spec="ctrl+alsonotakey",
+        )
+        self.assertEqual(listener._groups, parse_chord(HOTKEY))
+        self.assertEqual(listener._settings_groups, parse_chord(SETTINGS_HOTKEY))
+
+    def test_empty_chord_groups_never_trigger_on_keypress(self) -> None:
+        from evdev import ecodes
+
+        listener = HotkeyListener(
+            spec="ctrl+alt+space",
+            settings_spec="ctrl+alt+s",
+        )
+        listener._groups = []
+        listener._settings_groups = []
+        triggered: list[str] = []
+        listener.pressed.connect(lambda: triggered.append("pressed"))
+        listener.settings_triggered.connect(lambda: triggered.append("settings"))
+        listener._on_key_event(
+            SimpleNamespace(type=ecodes.EV_KEY, code=ecodes.KEY_A, value=1)
+        )
+        listener._on_key_event(
+            SimpleNamespace(type=ecodes.EV_KEY, code=ecodes.KEY_A, value=0)
+        )
+        self.assertEqual(triggered, [])
+
 
 class TestHandsFreePillState(unittest.TestCase):
     def test_hands_free_pill_state_renders(self) -> None:
