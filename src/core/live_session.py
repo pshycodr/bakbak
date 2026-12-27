@@ -157,6 +157,8 @@ class LiveSession(QThread):
                         if voiced.size > 0
                         else ""
                     )
+                    if self._cancelled:
+                        break
                     if text:
                         committed_parts.append(text)
                         if settings.show_live_transcript:
@@ -177,6 +179,8 @@ class LiveSession(QThread):
                         if voiced.size > 0
                         else ""
                     )
+                    if self._cancelled:
+                        break
                     if settings.show_live_transcript:
                         display = (
                             [*committed_parts, provisional]
@@ -207,8 +211,9 @@ class LiveSession(QThread):
                 else:
                     lang = _pick_single_engine_lang(released=True)
                     confident = False
-                if lang is None:
-                    self.too_short.emit()
+                if self._cancelled or lang is None:
+                    if not self._cancelled:
+                        self.too_short.emit()
                     return
 
                 language = lang
@@ -228,6 +233,8 @@ class LiveSession(QThread):
                 else:
                     cleaner = None
                 engine = engine_handle.acquire()
+                if self._cancelled:
+                    return
                 remaining_raw = full_raw
             else:
                 remaining_raw, _ = self._recorder.read_since(cursor)
@@ -240,6 +247,8 @@ class LiveSession(QThread):
                 if cleaner is not None:
                     self.stage.emit("cleaning")
                 rem_16k = self._clean_audio(cleaner, remaining_raw, sample_rate)
+                if self._cancelled:
+                    return
                 if rem_16k.size > 0:
                     open_16k = (
                         rem_16k
@@ -255,10 +264,14 @@ class LiveSession(QThread):
                 for chunk in split_chunks_16k(
                     open_16k, MAX_CHUNK_SECONDS, VAD_MIN_SILENCE_MS
                 ):
+                    if self._cancelled:
+                        return
                     voiced = self._voiced(chunk)
                     if voiced.size == 0:
                         continue
                     tail = engine.transcribe_array(voiced, language)
+                    if self._cancelled:
+                        return
                     if tail:
                         committed_parts.append(tail)
 
@@ -267,13 +280,19 @@ class LiveSession(QThread):
                 engine_handle.release()
                 engine_handle = None
 
+            if self._cancelled:
+                return
             full_transcript = " ".join(committed_parts).strip()
             if language == "en" and full_transcript and settings.formatter_enabled:
                 self.stage.emit("formatting")
                 final_text = self._pipeline.formatter.format(full_transcript)
+                if self._cancelled:
+                    return
             else:
                 final_text = full_transcript
 
+            if self._cancelled:
+                return
             copied = output.deliver(final_text) if final_text else False
             self.finished_result.emit(language, final_text, copied)
         except (OSError, RuntimeError, ValueError) as error:
