@@ -225,6 +225,54 @@ class ModelsUiTests(unittest.TestCase):
             self.assertFalse(page.drawer.isVisible())
             page.close()
 
+    def test_progress_does_not_flash_to_zero_on_state_refresh(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            _mgr, page = self._make_page(Path(tmp))
+            row = page._rows["whisper-tiny.en"]
+            row.sync_state("downloading")
+            row.set_progress(63, 100, 1000.0, 5)
+            page._open_drawer("whisper-tiny.en")
+            page.drawer.update_live_state("downloading")
+            page.drawer.set_progress(63, 100)
+
+            row.sync_state("downloading")
+            page.drawer.update_live_state("downloading")
+            self.assertEqual(row._pct_lbl.text(), "63%")
+            self.assertAlmostEqual(row._ring._progress or 0.0, 0.63)
+            self.assertEqual(page.drawer._dl_pct.text(), "63%")
+            self.assertAlmostEqual(page.drawer._ring._progress or 0.0, 0.63)
+
+            row.sync_state("queued")
+            row.sync_state("downloading")
+            self.assertEqual(row._pct_lbl.text(), "0%")
+
+    def test_set_theme_propagates_without_saving_settings(self) -> None:
+        from ui.theme import get_theme
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _mgr, page = self._make_page(Path(tmp))
+            dark = get_theme("dark")
+            page.set_theme("dark")
+            row = page._rows["whisper-tiny.en"]
+            self.assertEqual(row._theme, dark)
+            self.assertEqual(row._ring._theme, dark)
+            self.assertEqual(page.drawer._theme, dark)
+            self.assertEqual(page.drawer._ring._theme, dark)
+
+    def test_refresh_status_caches_hardware_for_same_models_dir(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as tmp_a,
+            tempfile.TemporaryDirectory() as tmp_b,
+        ):
+            _mgr, page = self._make_page(Path(tmp_a))
+            hw = HardwareInfo("CPU", 4, 8, 16000, 8000, False, "", 50000)
+            with patch("ui.models.page.detect_hardware", return_value=hw) as mock_hw:
+                page.refresh_status(None)
+                page.refresh_status(None)
+                self.assertEqual(mock_hw.call_count, 0)
+                page.refresh_status({"models": {"dir": tmp_b}})
+                self.assertEqual(mock_hw.call_count, 1)
+
     def test_real_settings_window_screenshots(self) -> None:
         out_dir = Path("reports/settings")
         out_dir.mkdir(parents=True, exist_ok=True)
