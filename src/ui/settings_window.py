@@ -27,14 +27,10 @@ from PySide6.QtWidgets import (
 
 from constants.settings import settings
 from constants.validation import ConfigValidation, validate_config
-from models.catalog import (
-    format_bytes,
-    get_model_specs,
-    move_models,
-    remove_model_files,
-)
-from models.download import DownloadManager, resolve_model_dir
+from models.catalog import format_bytes, move_models
+from models.download import DownloadManager, remove_model_files, resolve_model_dir
 from models.registry import load_registry, resolve_registry_entry
+from schemas.models import RegistryEntry
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
 from ui.languages_page import LanguagesPage
@@ -543,23 +539,26 @@ class SettingsWindow(QMainWindow):
         settings.reset_to_defaults()
         self.sync_from_settings()
 
-    def _on_remove_model(self, model_id: str) -> None:
-        specs = get_model_specs(
-            whisper_model=self._draft["whisper_model"],
-            clear_file=self._draft["clear_file"],
-        )
-        spec = specs.get(model_id)
-        if spec is not None:
-            remove_model_files(Path(self._draft["models"]["dir"]).expanduser(), spec)
-            self._refresh_all_pages()
-
-    def _on_retry_model(self, model_id: str) -> None:
-        entry = resolve_registry_entry(
+    def _resolve_draft_entry(self, model_id: str) -> RegistryEntry | None:
+        return resolve_registry_entry(
             load_registry(),
             model_id,
             whisper_model=str(self._draft["whisper_model"]),
             clear_file=str(self._draft["clear_file"]),
         )
+
+    def _on_remove_model(self, model_id: str) -> None:
+        entry = self._resolve_draft_entry(model_id)
+        if entry is not None:
+            remove_model_files(
+                Path(self._draft["models"]["dir"]).expanduser(),
+                entry,
+                set(),
+            )
+            self._refresh_all_pages()
+
+    def _on_retry_model(self, model_id: str) -> None:
+        entry = self._resolve_draft_entry(model_id)
         if entry is not None:
             self._downloader.start(
                 [entry], Path(self._draft["models"]["dir"]).expanduser()
