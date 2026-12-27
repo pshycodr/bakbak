@@ -151,6 +151,7 @@ class ModelRowWidget(QFrame):
             lambda: self.cancel_requested.emit(self.entry.id)
         )
         ring_stack.addWidget(self._cancel_btn)
+        self._cancel_btn.raise_()
         self._ring_host.hide()
         act_lay.addWidget(self._ring_host)
 

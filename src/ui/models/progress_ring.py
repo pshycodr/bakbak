@@ -10,6 +10,7 @@ class ProgressRing(QWidget):
     def __init__(self, size: int = 36, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setFixedSize(size, size)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self._progress: float | None = None
         self._active = False
         self._elapsed = QElapsedTimer()
