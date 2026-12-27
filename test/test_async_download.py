@@ -3,6 +3,7 @@ import json
 import tempfile
 import threading
 import unittest
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -260,3 +261,48 @@ class AsyncDownloadTests(unittest.TestCase):
             self.assertTrue(part.is_file())
             self.assertTrue(meta.is_file())
             self.assertEqual(part.stat().st_size, 500)
+
+    def test_multifile_progress_does_not_double_count_on_verify(self) -> None:
+        first_payload = b"first-part" * 12
+        second_payload = b"second-part-data" * 20
+        total_expected = len(first_payload) + len(second_payload)
+        base = _make_entry("m-multi", "first.bin", first_payload)
+        entry = replace(
+            base,
+            files=(
+                RegistryFile(
+                    "first.bin",
+                    len(first_payload),
+                    hashlib.sha256(first_payload).hexdigest(),
+                ),
+                RegistryFile(
+                    "second.bin",
+                    len(second_payload),
+                    hashlib.sha256(second_payload).hexdigest(),
+                ),
+            ),
+            total_bytes=total_expected,
+        )
+        prefix = f"/test/repo/resolve/{'a' * 40}"
+        _RangeHandler.payloads[f"{prefix}/first.bin"] = first_payload
+        _RangeHandler.payloads[f"{prefix}/second.bin"] = second_payload
+        events: list[tuple[int, int]] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = AsyncDownloadManager(
+                Path(tmp),
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            mgr.progress.connect(
+                lambda _mid, done, total, _speed, _eta: events.append((done, total))
+            )
+            mgr.enqueue(entry)
+            _run_until_finished(mgr)
+            self.assertEqual(mgr.state_of(entry), "installed")
+        self.assertTrue(events)
+        done_values = [pair[0] for pair in events]
+        total_values = [pair[1] for pair in events]
+        self.assertEqual(max(total_values), total_expected)
+        self.assertLessEqual(max(done_values), total_expected)
+        self.assertEqual(done_values, sorted(done_values))
+        self.assertEqual(events[-1], (total_expected, total_expected))
