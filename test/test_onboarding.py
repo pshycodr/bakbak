@@ -1,13 +1,21 @@
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
+from PySide6.QtWidgets import QApplication
+
+from models.download import AsyncDownloadManager
 from ui.onboarding.constants.languages import (
     LANGUAGE_OPTIONS,
     MODEL_ID_TO_REGISTRY,
 )
+from ui.onboarding.download import _is_network_failure
 from ui.onboarding.progress import ProgressTracker
 from ui.onboarding.runner_logic import RunnerGame
 from ui.onboarding.types.models import Gem, Obstacle
 from ui.onboarding.utils.formatting import format_size_mb_gb, load_onboarding_registry
+from ui.onboarding.wizard import SetupWizard
 
 
 class OnboardingDataTests(unittest.TestCase):
@@ -108,6 +116,37 @@ class RunnerLogicTests(unittest.TestCase):
         game.score = 200
         game.step(0.016)
         self.assertEqual(game.speed, 720.0)
+
+
+class DownloadErrorHandlingTests(unittest.TestCase):
+    def test_http_4xx_errors_are_not_network_failures(self) -> None:
+        self.assertFalse(_is_network_failure("HTTP 404: ContentNotFoundError"))
+        self.assertFalse(_is_network_failure("HTTP 403: Forbidden"))
+        self.assertFalse(_is_network_failure("http 401: Unauthorized"))
+        self.assertTrue(_is_network_failure("HTTP 503: Service Unavailable"))
+        self.assertTrue(_is_network_failure("Connection timed out"))
+
+    def test_wizard_hard_failure_and_back_cancel_downloads(self) -> None:
+        QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = AsyncDownloadManager(Path(tmp))
+            wizard = SetupWizard(mgr)
+            self.addCleanup(wizard.deleteLater)
+            self.addCleanup(mgr.deleteLater)
+            with (
+                patch.object(mgr, "cancel_all") as cancel_mock,
+                patch.object(wizard.download_page, "shutdown") as shutdown_mock,
+            ):
+                wizard._session_active = True
+                wizard._on_hard_failure()
+                self.assertTrue(wizard._has_hard_failure)
+                self.assertEqual(cancel_mock.call_count, 1)
+
+                wizard._session_active = True
+                wizard._back_to_models()
+                self.assertFalse(wizard._session_active)
+                self.assertEqual(cancel_mock.call_count, 2)
+                shutdown_mock.assert_called_once()
 
 
 if __name__ == "__main__":
