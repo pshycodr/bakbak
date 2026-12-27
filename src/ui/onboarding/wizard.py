@@ -161,9 +161,7 @@ class SetupWizard(QWidget):
         self.stack.setCurrentIndex(2)
 
     def _back_to_models(self) -> None:
-        self._session_active = False
-        self._retry_timer.stop()
-        self.stack.setCurrentIndex(2)
+        self._cancel_and_back()
 
     def _start_download(
         self,
@@ -236,6 +234,7 @@ class SetupWizard(QWidget):
     def _on_hard_failure(self) -> None:
         self._has_hard_failure = True
         self._retry_timer.stop()
+        self._downloader.cancel_all()
 
     def _cancel_and_back(self) -> None:
         self._session_active = False

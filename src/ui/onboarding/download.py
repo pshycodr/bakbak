@@ -1,3 +1,4 @@
+import re
 import time
 from pathlib import Path
 
@@ -60,8 +61,13 @@ _HARD_ERROR_KEYWORDS = (
 )
 
 
+_HTTP_CLIENT_ERROR_RE = re.compile(r"\bhttp\s+4\d{2}\b")
+
+
 def _is_network_failure(message: str) -> bool:
     lower = message.lower()
+    if _HTTP_CLIENT_ERROR_RE.search(lower):
+        return False
     return not any(word in lower for word in _HARD_ERROR_KEYWORDS)
 
 
