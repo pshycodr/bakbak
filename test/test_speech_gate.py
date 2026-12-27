@@ -1,6 +1,7 @@
 import sys
 import unittest
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 import numpy as np
@@ -8,8 +9,10 @@ from PySide6.QtCore import QCoreApplication
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from audio.recorder import Recorder
 from audio.speech_gate import FRAME_SAMPLES, SAMPLE_RATE, SpeechGate, choose_language
 from core.live_session import LiveSession
+from core.pipeline import Pipeline
 
 _APP = QCoreApplication.instance() or QCoreApplication([])
 
@@ -183,6 +186,85 @@ class SpeechGateTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0][0], "bn")
         self.assertEqual(pipeline.detector_impl.calls, [])
+
+    @staticmethod
+    def _make_session(
+        pipeline: FakePipeline, recorder: ScriptedRecorder
+    ) -> LiveSession:
+        return LiveSession(
+            cast(Pipeline, cast(object, pipeline)),
+            cast(Recorder, cast(object, recorder)),
+            fallback="en",
+            vad=_energy_vad,
+        )
+
+    def test_cancel_during_transcribe_skips_deliver_and_finished(self) -> None:
+        recorder = ScriptedRecorder([_speech(2.0)])
+        pipeline = FakePipeline({"en": 0.9, "hi": 0.1})
+        session = self._make_session(pipeline, recorder)
+        results: list[tuple[str, str, bool]] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+
+        class CancellingEngine(FakeEngine):
+            def transcribe_array(self, audio_16k: np.ndarray, language: str) -> str:
+                del audio_16k
+                session.cancel()
+                return f"late({language})"
+
+        pipeline.transcriber = FakeTranscriber(CancellingEngine())
+        session.request_stop()
+
+        with patch("core.live_session.output.deliver", return_value=True) as deliver:
+            session.run()
+
+        deliver.assert_not_called()
+        self.assertEqual(results, [])
+
+    def test_cancel_during_format_skips_deliver_and_finished(self) -> None:
+        recorder = ScriptedRecorder([_speech(2.0)])
+        pipeline = FakePipeline({"en": 0.9, "hi": 0.1})
+        session = self._make_session(pipeline, recorder)
+        results: list[tuple[str, str, bool]] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+
+        class CancellingFormatter(FakeHandle):
+            def format(self, text: str) -> str:
+                session.cancel()
+                return f"formatted:{text}"
+
+        pipeline.formatter = CancellingFormatter(None)
+        session.request_stop()
+
+        with patch("core.live_session.output.deliver", return_value=True) as deliver:
+            session.run()
+
+        deliver.assert_not_called()
+        self.assertEqual(results, [])
+
+    def test_cancel_during_detect_skips_transcribe_and_deliver(self) -> None:
+        recorder = ScriptedRecorder([_speech(2.0)])
+        pipeline = FakePipeline({"en": 0.9, "hi": 0.1})
+        session = self._make_session(pipeline, recorder)
+        results: list[tuple[str, str, bool]] = []
+        locked: list[str] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+        session.language_locked.connect(locked.append)
+
+        class CancellingDetector(FakeDetector):
+            def detect_probs(self, audio: np.ndarray, sample_rate: int = SAMPLE_RATE):
+                session.cancel()
+                return super().detect_probs(audio, sample_rate)
+
+        pipeline.detector_impl = CancellingDetector({"en": 0.9, "hi": 0.1})
+        pipeline.detector = FakeHandle(pipeline.detector_impl)
+        session.request_stop()
+
+        with patch("core.live_session.output.deliver", return_value=True) as deliver:
+            session.run()
+
+        deliver.assert_not_called()
+        self.assertEqual(results, [])
+        self.assertEqual(locked, [])
 
 
 if __name__ == "__main__":
