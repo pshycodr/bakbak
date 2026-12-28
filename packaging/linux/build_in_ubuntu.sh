@@ -23,8 +23,13 @@ mkdir -p /work
 tar -C /src --exclude=./.venv --exclude=./dist --exclude=./build --exclude=./.cache --exclude=./audio --exclude=./reports --exclude=./.git -cf - . | tar -C /work -xf -
 cd /work
 
-export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
-export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-4}"
+if [ -n "${CI:-}" ] || [ -n "${GITHUB_ACTIONS:-}" ]; then
+  DEFAULT_JOBS="$(nproc)"
+else
+  DEFAULT_JOBS="4"
+fi
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-$DEFAULT_JOBS}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-$DEFAULT_JOBS}"
 
 uv sync --frozen --no-dev
 uv pip install "nuitka>=4.4.3"
@@ -43,7 +48,7 @@ tar -xzf /tmp/portaudio.tar.gz -C /tmp
 cmake -S "/tmp/portaudio-${PA_VERSION}" -B /tmp/portaudio-build \
   -DCMAKE_BUILD_TYPE=Release -DPA_USE_ALSA=ON -DPA_USE_JACK=OFF \
   -DPA_BUILD_SHARED=ON -DPA_BUILD_STATIC=OFF -DPA_BUILD_TESTS=OFF -DPA_BUILD_EXAMPLES=OFF
-cmake --build /tmp/portaudio-build -j4
+cmake --build /tmp/portaudio-build -j"$CMAKE_BUILD_PARALLEL_LEVEL"
 mkdir -p /tmp/appimage-libs
 PA_LIB="$(find /tmp/portaudio-build -name 'libportaudio.so' -type f | head -n1)"
 cp "$PA_LIB" /tmp/appimage-libs/libportaudio.so.2

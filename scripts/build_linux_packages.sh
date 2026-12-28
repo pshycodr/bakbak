@@ -9,9 +9,15 @@ OUT_DIR="${1:-$ROOT/dist/linux}"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
+RESOURCE_ARGS=()
+if [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
+  RESOURCE_ARGS=(--cpus=4 --memory=8g)
+fi
+
 docker run --rm \
-  --cpus=4 \
-  --memory=8g \
+  "${RESOURCE_ARGS[@]}" \
+  -e CI="${CI:-}" \
+  -e GITHUB_ACTIONS="${GITHUB_ACTIONS:-}" \
   -v "$ROOT":/src:ro \
   -v "$OUT_DIR":/out \
   ubuntu:22.04 bash /src/packaging/linux/build_in_ubuntu.sh
