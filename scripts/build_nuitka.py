@@ -53,6 +53,13 @@ def _write_version_file(root: Path, output_dir: Path) -> Path:
     return version_file
 
 
+def _default_jobs() -> int:
+    cpu_count = os.cpu_count() or 4
+    if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+        return cpu_count
+    return min(4, cpu_count)
+
+
 def build_nuitka_args(
     root: Path,
     output_dir: Path,
@@ -76,7 +83,7 @@ def build_nuitka_args(
         f"--include-data-files={version_file}=constants/VERSION",
         f"--output-dir={output_dir}",
         "--output-filename=bakbak",
-        f"--jobs={min(4, os.cpu_count() or 4)}",
+        f"--jobs={_default_jobs()}",
     ]
     for pkg in PACKAGES:
         args.append(f"--include-package={pkg}")

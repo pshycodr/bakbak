@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1019 1024" role="img" aria-label="BakBak">
+  <defs>
+    <linearGradient id="base" x1="120" y1="220" x2="290" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2fceb" />
+      <stop offset="0.28" stop-color="#b4faad" />
+      <stop offset="0.58" stop-color="#58eb9b" />
+      <stop offset="0.82" stop-color="#37cd7f" />
+      <stop offset="1" stop-color="#49f3b2" />
+    </linearGradient>
+    <radialGradient id="lime" cx="95" cy="540" r="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#96f79c" stop-opacity="0.95" />
+      <stop offset="0.55" stop-color="#7ef29d" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#58eb9b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="emerald" cx="215" cy="765" r="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2ac77a" stop-opacity="0.92" />
+      <stop offset="0.55" stop-color="#3cd78a" stop-opacity="0.48" />
+      <stop offset="1" stop-color="#49f3b2" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="tip" cx="118" cy="895" r="145" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#49f7b6" stop-opacity="0.95" />
+      <stop offset="0.6" stop-color="#45e9a3" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#37cd7f" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="right" cx="565" cy="795" r="220" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c9fbbf" stop-opacity="0.98" />
+      <stop offset="0.55" stop-color="#95f7ac" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#58eb9b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="top" cx="145" cy="340" r="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f6fdef" stop-opacity="0.98" />
+      <stop offset="0.55" stop-color="#e2fbd9" stop-opacity="0.55" />
+      <stop offset="1" stop-color="#b4faad" stop-opacity="0" />
+    </radialGradient>
+    <path
+      id="outer"
+      d="M 438 186 C 618 186, 724 316, 724 468 C 724 532, 712 592, 684 646 C 650 710, 594 766, 526 802 C 466 832, 396 842, 336 840 C 312 839, 288 837, 268 836 C 226 834, 198 860, 152 894 C 120 918, 98 908, 102 872 C 108 814, 106 766, 72 722 C 38 678, 24 622, 24 558 C 24 358, 184 186, 438 186 Z"
+    />
+  </defs>
+  <g transform="translate(135, -18)">
+    <use href="#outer" fill="url(#base)" />
+    <use href="#outer" fill="url(#lime)" />
+    <use href="#outer" fill="url(#emerald)" />
+    <use href="#outer" fill="url(#tip)" />
+    <use href="#outer" fill="url(#right)" />
+    <use href="#outer" fill="url(#top)" />
+    <path
+      d="M 442 186 C 618 186, 724 308, 724 468 C 724 532, 706 592, 672 642 C 632 702, 568 746, 494 760 C 476 763, 460 764, 444 764 C 262 764, 114 636, 114 468 C 114 314, 256 186, 442 186 Z"
+      fill="#FBF6EC"
+    />
+    <g fill="#06162A">
+      <rect x="358" y="346" width="84" height="156" rx="42" transform="rotate(-11 400 424)" />
+      <rect x="522" y="308" width="84" height="156" rx="42" transform="rotate(-11 564 386)" />
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,9 @@
 # Contributing to BakBak
 
+> **External pull requests are not being accepted at the moment**, so development can move quickly.
+> Bug reports, testing feedback and feature suggestions are welcome through
+> [GitHub Issues](https://github.com/pshycodr/bakbak/issues).
+
 ## Development Setup
 
 ### Prerequisites
@@ -76,7 +80,7 @@ Run `make check` before every commit. It executes:
 
 - Use **Conventional Commits**: `type(scope): imperative summary` (e.g. `feat(ui): add model search filter`), lowercase after colon, under 72 characters, no trailing period.
 - One logical change per commit.
-- Before opening a PR, run `make check` and confirm all tests and type checks pass.
+- External pull requests are currently closed. Run `make check` and confirm all tests and type checks pass before merging any change.
 
 ## Packaging and Release Steps
 

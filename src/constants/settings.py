@@ -96,6 +96,9 @@ def _defaults() -> dict[str, Any]:
         "setup": {
             "completed": False,
         },
+        "updates": {
+            "last_checked_date": "",
+        },
     }
 
 
@@ -244,6 +247,10 @@ def _sanitize(
             out["whisper_model"],
             out["clear_file"],
         )
+
+    updates = data.get("updates")
+    if isinstance(updates, dict) and isinstance(updates.get("last_checked_date"), str):
+        out["updates"]["last_checked_date"] = updates["last_checked_date"].strip()
 
     return out
 
@@ -516,6 +523,22 @@ class Settings:
     @property
     def setup_completed(self) -> bool:
         return bool(self._data["setup"]["completed"])
+
+    @property
+    def last_update_check_date(self) -> str:
+        raw = self._data.get("updates", {})
+        if not isinstance(raw, dict):
+            return ""
+        return str(raw.get("last_checked_date", "")).strip()
+
+    def record_update_check_date(self, iso_date: str) -> None:
+        cleaned = iso_date.strip()
+        if self.last_update_check_date == cleaned:
+            return
+        updates = self._data.setdefault("updates", {})
+        if isinstance(updates, dict):
+            updates["last_checked_date"] = cleaned
+            self.save()
 
     @property
     def s1_default_styling(self) -> str:

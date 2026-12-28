@@ -41,7 +41,8 @@ BakBak is a local voice dictation app for Linux. Hold a global shortcut (`ctrl+a
 
 ## Features
 
-- **Push-to-talk floating pill:** Non-focus-stealing overlay with live audio level animation and typewriter live transcript above the pill.
+- **Push-to-talk and hands-free dictation:** Non-focus-stealing floating pill with live audio level animation, typewriter transcript, hands-free mode (double-tap last key or dedicated hotkey), maximum length setting, and `Esc` cancel.
+- **Redesigned onboarding wizard:** Guided first-run setup for languages, model selection, native desktop portal folder picking, resumable model downloads with live speed/ETA, and a mini runner game while downloading.
 - **Per-language model routing:** Assign separate models for English, Indian languages, and other languages from the Models page.
 - **Noise cleanup:** Studio (`clear-studio.onnx`) and Natural (`clear-natural.onnx`) speech enhancement modes.
 - **English formatting:** Optional local formatting and punctuation cleanup with S1-mini (`s1-mini-q4_k_m.gguf`) on English transcripts.
@@ -75,7 +76,7 @@ Additional languages are supported depending on the selected model (for example 
 
 - All audio recording, voice activity detection, noise cleanup, transcription, and formatting run locally on your CPU.
 - No audio or transcript is uploaded to any server.
-- Network access is used only when you download models from Hugging Face through the Settings window. After download, inference runs completely offline.
+- Network access is used when you download models from Hugging Face through the Settings window, and for a once-per-day check against GitHub Releases to notify you of new versions (no user data is sent). After download, inference runs completely offline.
 
 ---
 
@@ -203,6 +204,12 @@ bakbak path/to/audio.wav [language]
 - **Text is copied but not pasted on GNOME/KDE Wayland:** Start `ydotoold` with `/dev/uinput` access, or disable auto-paste and paste with `Ctrl+V`.
 - **"Model not installed. Open settings."**: Open `bakbak --settings` -> **Models** and download the required models for your enabled languages.
 - **Verify installation:** Run `bakbak --version` and `QT_QPA_PLATFORM=offscreen bakbak --self-test`.
+
+---
+
+## Contributing
+
+BakBak isn't accepting external pull requests at the moment. Bug reports and feature suggestions are welcome through [GitHub Issues](https://github.com/pshycodr/bakbak/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
 ---
 

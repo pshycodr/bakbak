@@ -3,12 +3,74 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BakBak: Offline Voice Dictation in English, Hindi and Bengali</title>
     <meta
       name="description"
       content="BakBak is offline push-to-talk voice dictation. Hold a shortcut, speak English, Hindi, Bengali, or mixed speech, and your words land in any window."
     />
+    <link rel="canonical" href="https://bakbak.aroy.site/" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <meta name="theme-color" content="#faf7ec" />
-    <link rel="icon" type="image/png" href="/brand/mascot.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BakBak" />
+    <meta property="og:url" content="https://bakbak.aroy.site/" />
+    <meta property="og:title" content="BakBak: Offline Voice Dictation" />
+    <meta
+      property="og:description"
+      content="Hold a shortcut, speak English, Hindi, Bengali or a mix, and your words land in any window."
+    />
+    <meta property="og:image" content="https://bakbak.aroy.site/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="BakBak offline voice dictation" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BakBak: Offline Voice Dictation" />
+    <meta
+      name="twitter:description"
+      content="Speak English, Hindi, Bengali or a mix. Works offline."
+    />
+    <meta name="twitter:image" content="https://bakbak.aroy.site/og.png" />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "url": "https://bakbak.aroy.site/",
+            "name": "BakBak"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "BakBak",
+            "url": "https://bakbak.aroy.site/",
+            "downloadUrl": "https://github.com/pshycodr/bakbak/releases",
+            "codeRepository": "https://github.com/pshycodr/bakbak",
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Linux",
+            "description": "Offline push-to-talk voice dictation for English, Hindi, Bengali and mixed speech.",
+            "author": {
+              "@type": "Person",
+              "name": "Anish Roy",
+              "url": "https://github.com/pshycodr"
+            },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "INR"
+            }
+          }
+        ]
+      }
+    </script>
+
     <link
       rel="preload"
       as="font"
@@ -24,10 +86,9 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/src/styles/index.css" />
-    <title>BakBak, Offline voice dictation</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><!--app-html--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
