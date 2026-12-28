@@ -9,15 +9,25 @@ OUT_DIR="${1:-$ROOT/dist/linux}"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
+BUILDER_IMAGE="${BAKBAK_BUILDER_IMAGE:-ubuntu:22.04}"
+
 RESOURCE_ARGS=()
 if [ -z "${CI:-}" ] && [ -z "${GITHUB_ACTIONS:-}" ]; then
   RESOURCE_ARGS=(--cpus=4 --memory=8g)
 fi
 
+CACHE_ARGS=()
+if [ -n "${BAKBAK_CCACHE_DIR:-}" ]; then
+  mkdir -p "$BAKBAK_CCACHE_DIR"
+  CCACHE_ABS="$(cd "$BAKBAK_CCACHE_DIR" && pwd)"
+  CACHE_ARGS=(-v "$CCACHE_ABS":/ccache -e CCACHE_DIR=/ccache)
+fi
+
 docker run --rm \
   "${RESOURCE_ARGS[@]}" \
+  "${CACHE_ARGS[@]}" \
   -e CI="${CI:-}" \
   -e GITHUB_ACTIONS="${GITHUB_ACTIONS:-}" \
   -v "$ROOT":/src:ro \
   -v "$OUT_DIR":/out \
-  ubuntu:22.04 bash /src/packaging/linux/build_in_ubuntu.sh
+  "$BUILDER_IMAGE" bash /src/packaging/linux/build_in_ubuntu.sh
