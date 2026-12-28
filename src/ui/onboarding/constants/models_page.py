@@ -7,7 +7,7 @@ HIDDEN_MODEL_IDS: frozenset[str] = frozenset(
     }
 )
 
-DEFAULT_EN_MODEL = "parakeet-unified-en-0.6b"
+DEFAULT_EN_MODEL = "whisper-small.en"
 DEFAULT_IN_MODEL = "hima-asr-onnx-int8"
 
 INDIC_CODES: frozenset[str] = frozenset(

@@ -515,20 +515,25 @@ class SettingsWindow(QMainWindow):
         self._refresh_all_pages()
 
         entries = load_registry()
-        to_download = [
-            entry
-            for model_id in val.required_models
-            if (
-                entry := resolve_registry_entry(
-                    entries,
-                    model_id,
-                    whisper_model=settings.whisper_model,
-                    clear_file=settings.clear_file,
-                )
+        english_role_id = settings.roles.get("english", "")
+        to_download = []
+        for model_id in val.required_models:
+            lookup_id = (
+                english_role_id
+                if model_id == "whisper" and english_role_id
+                else model_id
             )
-            is not None
-            and resolve_model_dir(settings.models_dir, entry) is None
-        ]
+            entry = resolve_registry_entry(
+                entries,
+                lookup_id,
+                whisper_model=settings.whisper_model,
+                clear_file=settings.clear_file,
+            )
+            if (
+                entry is not None
+                and resolve_model_dir(settings.models_dir, entry) is None
+            ):
+                to_download.append(entry)
         if to_download:
             self._downloader.start(to_download, settings.models_dir)
 
