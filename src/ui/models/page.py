@@ -35,6 +35,7 @@ from ui.models.row_widget import (
     ModelRowWidget,
 )
 from ui.models.toast import ToastBanner
+from ui.theme import get_theme
 
 
 class _TableSection(QWidget):
@@ -130,6 +131,7 @@ class ModelsPage(QWidget):
         self._by_id = index_registry(self._entries)
         self._hardware = hardware or detect_hardware()
         self._models_dir = Path.home() / ".cache" / "huggingface"
+        self._hardware_dir: Path | None = self._models_dir if hardware is None else None
         self._roles: dict[str, str] = {
             "english": "whisper-small.en",
             "indian": "hima-asr-onnx-int8",
@@ -410,16 +412,18 @@ class ModelsPage(QWidget):
         return True, "", 0
 
     def set_theme(self, theme: dict[str, str] | str) -> None:
-        del theme
+        resolved = theme if isinstance(theme, dict) else get_theme(theme)
         for row in self._rows.values():
-            row.refresh_icons()
-        self.drawer.refresh_icons()
+            row.refresh_icons(resolved)
+        self.drawer.refresh_icons(resolved)
         self.update()
 
     def refresh_status(self, draft: dict[str, Any] | None) -> None:
         if draft is not None:
             self._models_dir = Path(str(draft["models"]["dir"])).expanduser()
-        self._hardware = detect_hardware(self._models_dir)
+        if self._models_dir != self._hardware_dir:
+            self._hardware = detect_hardware(self._models_dir)
+            self._hardware_dir = self._models_dir
         self._update_hw_line()
         installed_ids: set[str] = set()
         in_use = self._in_use_ids()

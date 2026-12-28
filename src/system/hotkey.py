@@ -1,4 +1,5 @@
 import glob
+import logging
 import os
 import selectors
 import sys
@@ -19,7 +20,10 @@ else:
     ecodes = None
 from PySide6.QtCore import QThread, Signal
 
+from constants.config import HOTKEY, SETTINGS_HOTKEY
 from constants.settings import settings
+
+LOGGER = logging.getLogger(__name__)
 
 _GROUPS = {
     "ctrl": ("KEY_LEFTCTRL", "KEY_RIGHTCTRL"),
@@ -43,6 +47,22 @@ def parse_chord(spec: str) -> list[frozenset[int]]:
             raise ValueError(f"Unknown key {part!r} in hotkey {spec!r}")
         groups.append(frozenset(codes))
     return groups
+
+
+def _safe_parse_chord(spec: str, fallback: str = "") -> list[frozenset[int]]:
+    try:
+        return parse_chord(spec)
+    except ValueError as error:
+        LOGGER.warning(
+            "Invalid hotkey %r (%s); using fallback %r", spec, error, fallback
+        )
+        if not fallback or fallback == spec:
+            return []
+        try:
+            return parse_chord(fallback)
+        except ValueError as fallback_error:
+            LOGGER.warning("Invalid fallback hotkey %r (%s)", fallback, fallback_error)
+            return []
 
 
 def _group_status() -> str:
@@ -85,8 +105,10 @@ class HotkeyListener(QThread):
         now_fn: Any = None,
     ) -> None:
         super().__init__()
-        self._groups = parse_chord(spec or settings.hotkey)
-        self._settings_groups = parse_chord(settings_spec or settings.settings_hotkey)
+        self._groups = _safe_parse_chord(spec or settings.hotkey, HOTKEY)
+        self._settings_groups = _safe_parse_chord(
+            settings_spec or settings.settings_hotkey, SETTINGS_HOTKEY
+        )
         hf_mode = (
             hands_free_mode if hands_free_mode is not None else settings.hands_free_mode
         )
@@ -96,12 +118,11 @@ class HotkeyListener(QThread):
             if hands_free_spec is not None
             else settings.hands_free_hotkey
         )
-        self._hands_free_groups: list[frozenset[int]] = []
-        if hf_mode == "dedicated_hotkey" and raw_hf_spec:
-            try:
-                self._hands_free_groups = parse_chord(raw_hf_spec)
-            except ValueError:
-                self._hands_free_groups = []
+        self._hands_free_groups = (
+            _safe_parse_chord(raw_hf_spec)
+            if hf_mode == "dedicated_hotkey" and raw_hf_spec
+            else []
+        )
         tap_ms = (
             double_tap_ms
             if double_tap_ms is not None
@@ -202,7 +223,9 @@ class HotkeyListener(QThread):
 
     def _update(self, trigger_code: int | None = None, is_down: bool = False) -> None:
         now = self._now_fn()
-        active = all(group & self._held for group in self._groups)
+        active = bool(self._groups) and all(
+            group & self._held for group in self._groups
+        )
         mods_held = self.modifiers_held()
         last_group = self._groups[-1] if self._groups else frozenset()
 
@@ -239,7 +262,9 @@ class HotkeyListener(QThread):
             elif not hf_active and self._hands_free_active:
                 self._hands_free_active = False
 
-        settings_active = all(group & self._held for group in self._settings_groups)
+        settings_active = bool(self._settings_groups) and all(
+            group & self._held for group in self._settings_groups
+        )
         if settings_active and not self._settings_active:
             self._settings_active = True
             self.settings_triggered.emit()

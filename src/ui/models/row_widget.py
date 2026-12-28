@@ -74,6 +74,8 @@ class ModelRowWidget(QFrame):
         self._state = "not_installed"
         self._in_use = False
         self._error = ""
+        self._last_progress: float | None = None
+        self._theme: dict[str, str] | None = None
 
         self.setObjectName("TableRow")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -151,6 +153,7 @@ class ModelRowWidget(QFrame):
             lambda: self.cancel_requested.emit(self.entry.id)
         )
         ring_stack.addWidget(self._cancel_btn)
+        self._cancel_btn.raise_()
         self._ring_host.hide()
         act_lay.addWidget(self._ring_host)
 
@@ -188,9 +191,12 @@ class ModelRowWidget(QFrame):
 
         self.refresh_icons()
 
-    def refresh_icons(self) -> None:
-        theme = get_theme(settings.theme)
-        fg = theme["text"]
+    def refresh_icons(self, theme: dict[str, str] | None = None) -> None:
+        if theme is not None:
+            self._theme = theme
+            self._ring.set_theme(theme)
+        active_theme = self._theme or get_theme(settings.theme)
+        fg = active_theme["text"]
         sz = QSize(16, 16)
         for btn, name in (
             (self._download_btn, "download"),
@@ -234,9 +240,12 @@ class ModelRowWidget(QFrame):
         error: str = "",
         in_use: bool = False,
     ) -> None:
+        prev_state = self._state
         self._state = state
         self._in_use = in_use
         self._error = error
+        if state != "downloading" or prev_state != "downloading":
+            self._last_progress = None
         self._in_use_badge.setVisible(in_use and self.entry.category != "component")
 
         for w in (
@@ -259,11 +268,19 @@ class ModelRowWidget(QFrame):
             return
 
         if state in ("queued", "downloading"):
-            self._pct_lbl.setText("Queued" if state == "queued" else "0%")
+            if state == "queued":
+                self._pct_lbl.setText("Queued")
+                self._ring.set_progress(None, True)
+            elif self._last_progress is not None:
+                pct = min(100, max(0, round(self._last_progress * 100)))
+                self._pct_lbl.setText(f"{pct}%")
+                self._ring.set_progress(self._last_progress, True)
+            else:
+                self._pct_lbl.setText("0%")
+                self._ring.set_progress(0.0, True)
             self._pct_lbl.show()
             self._ring_host.show()
             self._cancel_btn.show()
-            self._ring.set_progress(None if state == "queued" else 0.0, True)
             return
 
         if state == "verifying":
@@ -307,12 +324,14 @@ class ModelRowWidget(QFrame):
     def set_progress(self, done: int, total: int, speed_bps: float, eta: int) -> None:
         del speed_bps, eta
         frac = (done / total) if total > 0 else 0.0
-        pct = min(100, max(0, round(frac * 100)))
+        clamped = max(0.0, min(1.0, frac))
+        self._last_progress = clamped
+        pct = min(100, max(0, round(clamped * 100)))
         self._pct_lbl.setText(f"{pct}%")
         self._pct_lbl.show()
         self._ring_host.show()
         self._cancel_btn.show()
-        self._ring.set_progress(frac, True)
+        self._ring.set_progress(clamped, True)
 
     def _repolish(self, widget: QWidget) -> None:
         widget.style().unpolish(widget)

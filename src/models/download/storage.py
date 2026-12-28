@@ -1,10 +1,11 @@
+import hashlib
 import shutil
 from pathlib import Path
 from typing import Protocol
 
 from PySide6.QtCore import QStorageInfo
 
-from schemas.models import RegistryEntry
+from schemas.models import RegistryEntry, RegistryFile
 from system.paths import cache_search_roots
 
 
@@ -25,16 +26,31 @@ def model_install_dir(models_dir: Path, entry: RegistryEntry) -> Path:
     return models_dir.expanduser() / f"{entry.id}@{entry.source.revision}"
 
 
+def _file_matches_sha256(path: Path, expected_sha256: str) -> bool:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest().lower() == expected_sha256.lower().strip()
+
+
+def is_valid_model_file(path: Path, model_file: RegistryFile) -> bool:
+    if not path.is_file():
+        return False
+    actual_size = path.stat().st_size
+    if actual_size == 0:
+        return False
+    if model_file.size > 0:
+        return actual_size == model_file.size
+    if model_file.sha256.strip():
+        return _file_matches_sha256(path, model_file.sha256)
+    return True
+
+
 def _has_all_files(root: Path, entry: RegistryEntry) -> bool:
     if not root.is_dir() or not entry.files:
         return False
-    for mf in entry.files:
-        fp = root / mf.path
-        if not fp.is_file():
-            return False
-        if mf.size > 0 and fp.stat().st_size != mf.size:
-            return False
-    return True
+    return all(is_valid_model_file(root / mf.path, mf) for mf in entry.files)
 
 
 def is_entry_installed(models_dir: Path, entry: RegistryEntry) -> bool:

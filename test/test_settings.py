@@ -96,6 +96,41 @@ class SettingsTests(unittest.TestCase):
         od.acquire()
         self.assertEqual(loads, 2)
 
+    def test_mark_stale_defers_while_call_is_running(self) -> None:
+        events: list[str] = []
+
+        class Dummy:
+            def format(self, text: str) -> str:
+                events.append("format_start")
+                od.mark_stale()
+                events.append("format_end")
+                return text.upper()
+
+            def unload(self) -> None:
+                events.append("unload")
+
+        od = OnDemand("dummy", Dummy, keep=True)
+        result = od.format("hello")
+        self.assertEqual(result, "HELLO")
+        self.assertEqual(events, ["format_start", "format_end", "unload"])
+
+    def test_nested_acquire_keeps_model_pinned_until_last_release(self) -> None:
+        unloads = 0
+
+        class Dummy:
+            def unload(self) -> None:
+                nonlocal unloads
+                unloads += 1
+
+        od = OnDemand("dummy", Dummy, keep=True)
+        od.acquire()
+        od.acquire()
+        od.mark_stale()
+        od.release()
+        self.assertEqual(unloads, 0)
+        od.release()
+        self.assertEqual(unloads, 1)
+
     def test_old_config_gets_new_defaults_and_migrates_formatter(self) -> None:
         import json
 

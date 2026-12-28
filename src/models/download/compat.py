@@ -1,20 +1,22 @@
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from models.catalog import ModelSpec
 from models.download.manager import AsyncDownloadManager
+from models.registry import load_registry, match_entry_by_spec
 from schemas.models import RegistryEntry, RegistryFile, RegistrySource
 
 
-def _spec_to_entry(spec: Any) -> RegistryEntry:
+def _spec_to_entry(spec: ModelSpec) -> RegistryEntry:
     files = tuple(
         RegistryFile(
-            path=f.rel_path,
-            size=int(f.size),
-            sha256=str(f.sha256 or ""),
+            path=model_file.rel_path,
+            size=int(model_file.size),
+            sha256=str(model_file.sha256 or ""),
         )
-        for f in spec.files
+        for model_file in spec.files
     )
     return RegistryEntry(
         id=str(spec.model_id),
@@ -25,7 +27,7 @@ def _spec_to_entry(spec: Any) -> RegistryEntry:
         description=str(spec.subtitle),
         source=RegistrySource("huggingface", str(spec.repo), str(spec.revision)),
         files=files,
-        total_bytes=sum(f.size for f in files),
+        total_bytes=sum(model_file.size for model_file in files),
         backend="whisper",
         precision="int8",
         params_m=0.0,
@@ -48,8 +50,29 @@ def _spec_to_entry(spec: Any) -> RegistryEntry:
     )
 
 
+def _resolve_entries(
+    specs: Sequence[RegistryEntry | ModelSpec],
+) -> list[RegistryEntry]:
+    if not any(not isinstance(item, RegistryEntry) for item in specs):
+        return [item for item in specs if isinstance(item, RegistryEntry)]
+    registry = load_registry()
+    resolved: list[RegistryEntry] = []
+    for item in specs:
+        if isinstance(item, RegistryEntry):
+            resolved.append(item)
+            continue
+        matched = match_entry_by_spec(
+            registry,
+            item.model_id,
+            item.repo,
+            [model_file.rel_path for model_file in item.files],
+        )
+        resolved.append(matched if matched is not None else _spec_to_entry(item))
+    return resolved
+
+
 class DownloadManager(AsyncDownloadManager):
-    overall_progress = Signal(int, int)
+    overall_progress = Signal(object, object)
     finished = Signal(bool, str)
 
     def __init__(self, parent: QObject | None = None) -> None:
@@ -72,18 +95,21 @@ class DownloadManager(AsyncDownloadManager):
     def error_for(self, model_id: str) -> str:
         return self.error_of(model_id)
 
-    def start(self, specs: list[Any], models_dir: Path) -> None:
+    def start(
+        self,
+        specs: Sequence[RegistryEntry | ModelSpec],
+        models_dir: Path,
+    ) -> None:
         self.set_models_dir(models_dir)
         self._had_failure = False
         self._last_error = ""
-        self._progress_by_id = {
-            str(spec.model_id): (0, int(spec.approx_bytes)) for spec in specs
-        }
-        if not specs:
+        entries = _resolve_entries(specs)
+        self._progress_by_id = {entry.id: (0, entry.total_bytes) for entry in entries}
+        if not entries:
             self.finished.emit(True, "")
             return
-        for spec in specs:
-            self.enqueue(_spec_to_entry(spec))
+        for entry in entries:
+            self.enqueue(entry)
 
     def wait(self, timeout_ms: int = 0) -> bool:
         del timeout_ms

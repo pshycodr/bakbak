@@ -8,7 +8,7 @@ CHUNK_BYTES = 1024 * 1024
 
 
 class SlicedHashVerifier(QObject):
-    progress = Signal(int, int)
+    progress = Signal(object, object)
     finished = Signal(bool, str)
 
     def __init__(self, parent: QObject | None = None) -> None:
