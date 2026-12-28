@@ -19,14 +19,20 @@ class OnDemand:
         self._load = load
         self._keep = keep
         self._obj = None
-        self._pinned = False
+        self._pin_count = 0
         self._stale = False
 
     def mark_stale(self) -> None:
         self._stale = True
-        if not self._pinned and self._obj is not None:
+        if self._pin_count == 0 and self._obj is not None:
             self._unload_obj()
             self._stale = False
+
+    def _load_obj(self):
+        start = time.perf_counter()
+        obj = self._load()
+        print(f"{self._name} loaded in {time.perf_counter() - start:.2f}s")
+        return obj
 
     def _unload_obj(self) -> None:
         if self._obj is not None:
@@ -36,19 +42,22 @@ class OnDemand:
             release_memory()
 
     def acquire(self):
-        if self._stale and not self._pinned:
+        if self._stale and self._pin_count == 0:
             self._unload_obj()
             self._stale = False
         if self._obj is None:
-            start = time.perf_counter()
-            self._obj = self._load()
-            print(f"{self._name} loaded in {time.perf_counter() - start:.2f}s")
-        self._pinned = True
+            self._obj = self._load_obj()
+        self._pin_count += 1
         return self._obj
 
     def release(self) -> None:
-        self._pinned = False
-        if (not self._keep or self._stale) and self._obj is not None:
+        if self._pin_count > 0:
+            self._pin_count -= 1
+        if (
+            self._pin_count == 0
+            and (not self._keep or self._stale)
+            and self._obj is not None
+        ):
             self._unload_obj()
             self._stale = False
 
@@ -74,21 +83,8 @@ class OnDemand:
         return self._call("format", text)
 
     def _call(self, method: str, *args):
-        was_pinned = self._pinned
+        obj = self.acquire()
         try:
-            if self._stale and not was_pinned:
-                self._unload_obj()
-                self._stale = False
-            if self._obj is None:
-                start = time.perf_counter()
-                self._obj = self._load()
-                print(f"{self._name} loaded in {time.perf_counter() - start:.2f}s")
-            return getattr(self._obj, method)(*args)
+            return getattr(obj, method)(*args)
         finally:
-            if (
-                (not self._keep or self._stale)
-                and not was_pinned
-                and self._obj is not None
-            ):
-                self._unload_obj()
-                self._stale = False
+            self.release()
