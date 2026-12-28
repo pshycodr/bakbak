@@ -387,3 +387,34 @@ class AsyncDownloadTests(unittest.TestCase):
             transfer2.deleteLater()
             mgr.deleteLater()
             QApplication.processEvents()
+
+    def test_zero_size_entry_rejects_empty_and_corrupt_existing_files(self) -> None:
+        payload = b"valid-model-content" * 10
+        digest = hashlib.sha256(payload).hexdigest()
+        entry = _make_entry("m-zero", "model.bin", payload, size=0, sha256=digest)
+        url_path = f"/test/repo/resolve/{'a' * 40}/model.bin"
+        _RangeHandler.payloads[url_path] = payload
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            dest = root / f"m-zero@{'a' * 40}"
+            dest.mkdir(parents=True)
+            model_file = dest / "model.bin"
+
+            model_file.write_bytes(b"")
+            self.assertFalse(is_entry_installed(root, entry))
+
+            model_file.write_bytes(b"corrupt")
+            self.assertFalse(is_entry_installed(root, entry))
+
+            mgr = AsyncDownloadManager(
+                root,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            mgr.enqueue(entry)
+            _run_until_finished(mgr)
+            self.assertEqual(mgr.state_of(entry), "installed")
+            self.assertEqual(model_file.read_bytes(), payload)
+            self.assertTrue(is_entry_installed(root, entry))
+            mgr.deleteLater()
+            QApplication.processEvents()
