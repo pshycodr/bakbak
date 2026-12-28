@@ -10,6 +10,7 @@ from ui.onboarding.constants.languages import (
     LANGUAGE_OPTIONS,
     MODEL_ID_TO_REGISTRY,
 )
+from ui.onboarding.constants.models_page import DEFAULT_EN_MODEL
 from ui.onboarding.download import _is_network_failure
 from ui.onboarding.progress import ProgressTracker
 from ui.onboarding.runner_logic import RunnerGame
@@ -37,6 +38,9 @@ class OnboardingDataTests(unittest.TestCase):
     def test_size_formatting(self) -> None:
         self.assertEqual(format_size_mb_gb(500 * 1024 * 1024), "500 MB")
         self.assertEqual(format_size_mb_gb(1600 * 1024 * 1024), "1.6 GB")
+
+    def test_default_english_model_matches_registry_and_settings(self) -> None:
+        self.assertEqual(DEFAULT_EN_MODEL, MODEL_ID_TO_REGISTRY["whisper"])
 
 
 class ProgressTrackerTests(unittest.TestCase):

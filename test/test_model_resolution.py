@@ -289,6 +289,31 @@ class ModelResolutionTests(unittest.TestCase):
                 win._on_retry_model("whisper-small.en")
             self.assertEqual([item.id for item in started], ["whisper-small.en"])
 
+    def test_settings_save_uses_english_role_instead_of_whisper_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            win = SettingsWindow()
+            self.addCleanup(self._dispose_settings_window, win)
+            win._draft["models"]["dir"] = tmp
+            win._draft["roles"]["english"] = "parakeet-unified-en-0.6b"
+            captured: list[RegistryEntry] = []
+            with (
+                patch.object(settings, "save"),
+                patch("ui.settings_window.resolve_model_dir", return_value=None),
+                patch.object(
+                    win._downloader,
+                    "start",
+                    side_effect=lambda entries, _dir: captured.extend(entries),
+                ),
+            ):
+                snap = settings.snapshot()
+                try:
+                    win._save_changes()
+                finally:
+                    settings.apply_snapshot(snap)
+        ids = [entry.id for entry in captured]
+        self.assertIn("parakeet-unified-en-0.6b", ids)
+        self.assertNotIn("whisper-small.en", ids)
+
     @staticmethod
     def _dispose_settings_window(win: SettingsWindow) -> None:
         win.allow_close()
