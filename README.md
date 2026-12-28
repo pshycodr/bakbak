@@ -207,6 +207,12 @@ bakbak path/to/audio.wav [language]
 
 ---
 
+## Contributing
+
+BakBak isn't accepting external pull requests at the moment. Bug reports and feature suggestions are welcome through [GitHub Issues](https://github.com/pshycodr/bakbak/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+---
+
 ## License, Trademark, and Credits
 
 - **Code license:** BakBak source code is licensed under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)). Third-party software notices are in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
