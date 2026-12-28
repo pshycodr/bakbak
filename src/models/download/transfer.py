@@ -76,6 +76,7 @@ class ModelTransfer(QObject):
         self._verifier = SlicedHashVerifier(self)
         self._verifier.finished.connect(self._on_verified)
         self._cancelled = False
+        self._failed = False
         self._started_at = 0.0
         self._redirects = 0
         self._transient_retries = 0
@@ -85,6 +86,7 @@ class ModelTransfer(QObject):
 
     def start(self) -> None:
         self._cancelled = False
+        self._failed = False
         self._started_at = time.monotonic()
         self._file_idx = 0
         self._completed_bytes = 0
@@ -120,6 +122,14 @@ class ModelTransfer(QObject):
                 p.unlink(missing_ok=True)
 
     def _fail(self, message: str, *, keep_part: bool = False) -> None:
+        if self._failed or self._cancelled:
+            return
+        self._failed = True
+        reply = self._reply
+        self._reply = None
+        if reply is not None:
+            reply.abort()
+            reply.deleteLater()
         self._close_fp()
         if not keep_part:
             self._cleanup_current_part()
@@ -127,7 +137,7 @@ class ModelTransfer(QObject):
         self.finished.emit(self.entry.id, False, message)
 
     def _next_file(self) -> None:
-        if self._cancelled:
+        if self._cancelled or self._failed:
             return
         while self._file_idx < len(self.entry.files):
             mf = self.entry.files[self._file_idx]
@@ -157,7 +167,7 @@ class ModelTransfer(QObject):
         self._begin_file_attempt(mf, part, meta)
 
     def _retry_current_file(self) -> None:
-        if self._cancelled or self._file_idx >= len(self.entry.files):
+        if self._cancelled or self._failed or self._file_idx >= len(self.entry.files):
             return
         if self._cur_part is None or self._cur_meta is None:
             return
@@ -237,7 +247,7 @@ class ModelTransfer(QObject):
         return True
 
     def _on_ready_read(self) -> None:
-        if self._cancelled or self._reply is None:
+        if self._cancelled or self._failed or self._reply is None:
             return
         if not self._ensure_open_file(self._reply):
             return
@@ -247,7 +257,6 @@ class ModelTransfer(QObject):
         try:
             self._fp.write(data)
         except OSError as exc:
-            self._reply.abort()
             self._fail(f"Disk write failed: {exc}")
             return
         self._current_file_offset += len(data)
@@ -279,8 +288,13 @@ class ModelTransfer(QObject):
                 return
             self._send_request(target, self._current_file_offset)
             return
-        if not self._cancelled and err == QNetworkReply.NetworkError.NoError:
-            self._ensure_open_file(reply)
+        if self._cancelled or self._failed:
+            reply.deleteLater()
+            return
+        if err == QNetworkReply.NetworkError.NoError:
+            if not self._ensure_open_file(reply):
+                reply.deleteLater()
+                return
             leftover = bytes(reply.readAll().data())
             if leftover and self._fp is not None:
                 try:
@@ -292,7 +306,7 @@ class ModelTransfer(QObject):
                     return
         self._close_fp()
         reply.deleteLater()
-        if self._cancelled:
+        if self._cancelled or self._failed:
             return
         if err != QNetworkReply.NetworkError.NoError or (
             isinstance(status, int) and status >= 400
@@ -318,7 +332,7 @@ class ModelTransfer(QObject):
         self._verifier.start(self._cur_part, mf.size, mf.sha256)
 
     def _on_verified(self, ok: bool, message: str) -> None:
-        if self._cancelled:
+        if self._cancelled or self._failed:
             return
         if not ok:
             self._fail(message)
