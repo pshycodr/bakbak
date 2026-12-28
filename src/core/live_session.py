@@ -1,3 +1,4 @@
+import logging
 import math
 import threading
 import time
@@ -21,6 +22,8 @@ from core.pipeline import Pipeline
 from models.catalog import ModelNotInstalledError
 from models.lazy import release_memory
 from system import output
+
+LOGGER = logging.getLogger(__name__)
 
 
 def _to_16k(audio: np.ndarray, sample_rate: int) -> np.ndarray:
@@ -295,8 +298,12 @@ class LiveSession(QThread):
                 return
             copied = output.deliver(final_text) if final_text else False
             self.finished_result.emit(language, final_text, copied)
-        except (OSError, RuntimeError, ValueError) as error:
-            self._recorder.stop_array()
+        except Exception as error:
+            LOGGER.exception("Live session failed")
+            try:
+                self._recorder.stop_array()
+            except Exception:
+                LOGGER.exception("Failed to stop recorder after session error")
             self.failed.emit(str(error))
         finally:
             cleaner = None
