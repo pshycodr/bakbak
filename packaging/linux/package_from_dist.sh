@@ -62,11 +62,16 @@ exec "$HERE/opt/bakbak/bakbak" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"
 
-if [ ! -x /tmp/appimagetool ]; then
-  curl -LsSf "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
-  chmod +x /tmp/appimagetool
+if command -v appimagetool >/dev/null 2>&1; then
+  APPIMAGETOOL="$(command -v appimagetool)"
+else
+  if [ ! -x /tmp/appimagetool ]; then
+    curl -LsSf "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o /tmp/appimagetool
+    chmod +x /tmp/appimagetool
+  fi
+  APPIMAGETOOL="/tmp/appimagetool"
 fi
-ARCH=x86_64 /tmp/appimagetool --appimage-extract-and-run "$APPDIR" "$OUT_DIR/BakBak-${VERSION}-x86_64.AppImage"
+ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run "$APPDIR" "$OUT_DIR/BakBak-${VERSION}-x86_64.AppImage"
 rm -rf "$APPDIR"
 
 (cd "$OUT_DIR" && sha256sum "bakbak-${VERSION}-linux-x86_64.tar.gz" *.deb *.rpm *.AppImage > SHA256SUMS)
