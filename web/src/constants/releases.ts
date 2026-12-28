@@ -19,35 +19,35 @@ export const DISTRO_TABS: readonly { id: string; label: string }[] = [
 ];
 
 export const FALLBACK_RELEASE: GitHubRelease = {
-  tagName: "v1.1.0",
-  version: "1.1.0",
-  name: "v1.1.0",
-  htmlUrl: `${GITHUB_RELEASES_PAGE_URL}/tag/v1.1.0`,
+  tagName: "v1.1.1",
+  version: "1.1.1",
+  name: "v1.1.1",
+  htmlUrl: `${GITHUB_RELEASES_PAGE_URL}/tag/v1.1.1`,
   publishedAt: "",
   assets: [
     {
-      name: "bakbak_1.1.0_amd64.deb",
-      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.0/bakbak_1.1.0_amd64.deb`,
+      name: "bakbak_1.1.1_amd64.deb",
+      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.1/bakbak_1.1.1_amd64.deb`,
       sizeBytes: 0,
     },
     {
-      name: "bakbak-1.1.0-1.x86_64.rpm",
-      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.0/bakbak-1.1.0-1.x86_64.rpm`,
+      name: "bakbak-1.1.1-1.x86_64.rpm",
+      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.1/bakbak-1.1.1-1.x86_64.rpm`,
       sizeBytes: 0,
     },
     {
-      name: "BakBak-1.1.0-x86_64.AppImage",
-      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.0/BakBak-1.1.0-x86_64.AppImage`,
+      name: "BakBak-1.1.1-x86_64.AppImage",
+      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.1/BakBak-1.1.1-x86_64.AppImage`,
       sizeBytes: 0,
     },
     {
-      name: "bakbak-1.1.0-linux-x86_64.tar.gz",
-      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.0/bakbak-1.1.0-linux-x86_64.tar.gz`,
+      name: "bakbak-1.1.1-linux-x86_64.tar.gz",
+      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.1/bakbak-1.1.1-linux-x86_64.tar.gz`,
       sizeBytes: 0,
     },
     {
       name: "SHA256SUMS",
-      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.0/SHA256SUMS`,
+      downloadUrl: `${GITHUB_RELEASES_PAGE_URL}/download/v1.1.1/SHA256SUMS`,
       sizeBytes: 0,
     },
   ],
