@@ -7,6 +7,7 @@ from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
+from unittest.mock import patch
 
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication
@@ -306,3 +307,83 @@ class AsyncDownloadTests(unittest.TestCase):
         self.assertLessEqual(max(done_values), total_expected)
         self.assertEqual(done_values, sorted(done_values))
         self.assertEqual(events[-1], (total_expected, total_expected))
+
+    def test_disk_write_and_open_errors_emit_finished_once(self) -> None:
+        from models.download.transfer import ModelTransfer
+
+        payload = b"disk-error-test" * 20
+        entry = _make_entry("m-disk", "disk.bin", payload)
+        url_path = f"/test/repo/resolve/{'a' * 40}/disk.bin"
+        _RangeHandler.payloads[url_path] = payload
+
+        class _FullFile:
+            def write(self, _data: bytes) -> int:
+                raise OSError(28, "No space left on device")
+
+            def close(self) -> None:
+                return None
+
+        real_open = Path.open
+
+        def _fake_full_open(
+            path_self: Path,
+            mode: str = "r",
+            buffering: int = -1,
+            encoding: str | None = None,
+            errors: str | None = None,
+            newline: str | None = None,
+        ) -> object:
+            if path_self.suffix == ".part":
+                return _FullFile()
+            return real_open(path_self, mode, buffering, encoding, errors, newline)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mgr = AsyncDownloadManager(
+                root, base_url=self.base_url, extra_hosts=("127.0.0.1",)
+            )
+            finished: list[tuple[str, bool, str]] = []
+            transfer = ModelTransfer(
+                entry,
+                root / f"m-disk@{'a' * 40}",
+                mgr._nam,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            transfer.finished.connect(
+                lambda mid, ok, msg: finished.append((mid, ok, msg))
+            )
+            loop = QEventLoop()
+            transfer.finished.connect(loop.quit)
+            with patch.object(Path, "open", autospec=True, side_effect=_fake_full_open):
+                transfer.start()
+                QTimer.singleShot(3000, loop.quit)
+                loop.exec()
+            self.assertEqual(len(finished), 1)
+            self.assertFalse(finished[0][1])
+            self.assertIn("Disk write failed", finished[0][2])
+
+            finished_open: list[tuple[str, bool, str]] = []
+            transfer2 = ModelTransfer(
+                entry,
+                root / f"m-open@{'a' * 40}",
+                mgr._nam,
+                base_url=self.base_url,
+                extra_hosts=("127.0.0.1",),
+            )
+            transfer2.finished.connect(
+                lambda mid, ok, msg: finished_open.append((mid, ok, msg))
+            )
+            loop2 = QEventLoop()
+            transfer2.finished.connect(loop2.quit)
+            with patch.object(Path, "open", side_effect=PermissionError("denied")):
+                transfer2.start()
+                QTimer.singleShot(3000, loop2.quit)
+                loop2.exec()
+            self.assertEqual(len(finished_open), 1)
+            self.assertFalse(finished_open[0][1])
+            self.assertIn("File write error", finished_open[0][2])
+            transfer.deleteLater()
+            transfer2.deleteLater()
+            mgr.deleteLater()
+            QApplication.processEvents()
