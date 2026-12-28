@@ -266,6 +266,34 @@ class SpeechGateTests(unittest.TestCase):
         self.assertEqual(results, [])
         self.assertEqual(locked, [])
 
+    def test_unexpected_error_stops_recorder_and_emits_failed(self) -> None:
+        recorder = ScriptedRecorder([_speech(2.0)])
+        pipeline = FakePipeline({"en": 0.9, "hi": 0.1})
+        session = self._make_session(pipeline, recorder)
+        errors: list[str] = []
+        session.failed.connect(errors.append)
+
+        class ExplodingEngine(FakeEngine):
+            def transcribe_array(self, audio_16k: np.ndarray, language: str) -> str:
+                del audio_16k, language
+                raise KeyError("unexpected boom")
+
+        pipeline.transcriber = FakeTranscriber(ExplodingEngine())
+        session.request_stop()
+
+        with (
+            patch.object(
+                recorder, "stop_array", wraps=recorder.stop_array
+            ) as stop_mock,
+            patch("core.live_session.output.deliver", return_value=True) as deliver,
+        ):
+            session.run()
+
+        stop_mock.assert_called()
+        deliver.assert_not_called()
+        self.assertEqual(len(errors), 1)
+        self.assertIn("unexpected boom", errors[0])
+
 
 if __name__ == "__main__":
     unittest.main()
