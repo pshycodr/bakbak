@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
+from models.download.storage import is_valid_model_file
 from models.download.verifier import SlicedHashVerifier
 from schemas.models import RegistryEntry, RegistryFile
 
@@ -142,7 +143,7 @@ class ModelTransfer(QObject):
         while self._file_idx < len(self.entry.files):
             mf = self.entry.files[self._file_idx]
             final = self.dest_dir / mf.path
-            if final.is_file() and (mf.size == 0 or final.stat().st_size == mf.size):
+            if is_valid_model_file(final, mf):
                 self._completed_bytes += final.stat().st_size
                 self._file_idx += 1
                 continue
