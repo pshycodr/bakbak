@@ -53,6 +53,33 @@ class BackendUnitTests(unittest.TestCase):
         self.assertNotIn("torch", sys.modules)
         self.assertNotIn("transformers", sys.modules)
 
+    def test_sherpa_rebuilds_recognizer_for_requested_language(self) -> None:
+        from unittest.mock import MagicMock, patch
+
+        by_id = index_registry(load_registry())
+        for model_id in ("canary-180m-flash", "cohere-transcribe-03-2026"):
+            entry = by_id[model_id]
+            backend = SherpaBackend(entry)
+            fake_recognizer = MagicMock()
+            fake_stream = MagicMock()
+            fake_stream.result.text = "bonjour"
+            fake_recognizer.create_stream.return_value = fake_stream
+            backend._recognizer = fake_recognizer
+            backend._sherpa_onnx = MagicMock()
+            backend._model_dir = Path("/tmp/fake-model")
+            with patch(
+                "models.backends.sherpa_backend._create_recognizer",
+                return_value=fake_recognizer,
+            ) as create_mock:
+                result = backend.transcribe_array(
+                    np.ones(160, dtype=np.float32), language="fr"
+                )
+                self.assertEqual(result, "bonjour")
+                self.assertEqual(create_mock.call_count, 1)
+                self.assertEqual(create_mock.call_args.kwargs["language"], "fr")
+                backend.transcribe_array(np.ones(160, dtype=np.float32), language="fr")
+                self.assertEqual(create_mock.call_count, 1)
+
 
 class BackendSmokeTests(unittest.TestCase):
     def test_whisper_smoke_and_five_cycle_release(self) -> None:

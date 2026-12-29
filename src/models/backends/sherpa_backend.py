@@ -24,7 +24,16 @@ def _find_dir(model_dir: Path, *names: str) -> str:
     return str(model_dir)
 
 
-def _create_recognizer(sherpa_onnx: Any, entry: RegistryEntry, model_dir: Path) -> Any:
+_LANGUAGE_SENSITIVE_IDS = frozenset({"canary-180m-flash", "cohere-transcribe-03-2026"})
+
+
+def _create_recognizer(
+    sherpa_onnx: Any,
+    entry: RegistryEntry,
+    model_dir: Path,
+    *,
+    language: str = "en",
+) -> Any:
     cls = sherpa_onnx.OfflineRecognizer
     fid = entry.id
     if fid in (
@@ -51,8 +60,8 @@ def _create_recognizer(sherpa_onnx: Any, entry: RegistryEntry, model_dir: Path) 
             encoder=_find_file(model_dir, "encoder*.onnx"),
             decoder=_find_file(model_dir, "decoder*.onnx"),
             tokens=_find_file(model_dir, "tokens.txt"),
-            src_lang="en",
-            tgt_lang="en",
+            src_lang=language,
+            tgt_lang=language,
             num_threads=4,
         )
     if fid == "sensevoice-small":
@@ -88,7 +97,7 @@ def _create_recognizer(sherpa_onnx: Any, entry: RegistryEntry, model_dir: Path) 
             decoder=_find_file(model_dir, "*decoder*.onnx"),
             tokens=_find_file(model_dir, "tokens.txt"),
             num_threads=4,
-            language="en",
+            language=language,
         )
     raise ValueError(f"Unsupported sherpa model id: {fid}")
 
@@ -97,21 +106,45 @@ class SherpaBackend:
     def __init__(self, entry: RegistryEntry) -> None:
         self._entry = entry
         self._recognizer: Any = None
+        self._sherpa_onnx: Any = None
+        self._model_dir: Path | None = None
+        self._active_language = "en"
 
     def load(self, model_dir: Path, settings: object) -> None:
         del settings
         import sherpa_onnx
 
-        self._recognizer = _create_recognizer(sherpa_onnx, self._entry, model_dir)
+        self._sherpa_onnx = sherpa_onnx
+        self._model_dir = model_dir
+        self._active_language = "en"
+        self._recognizer = _create_recognizer(
+            sherpa_onnx, self._entry, model_dir, language=self._active_language
+        )
+
+    def _ensure_language(self, language: str | None) -> None:
+        if self._entry.id not in _LANGUAGE_SENSITIVE_IDS or not language:
+            return
+        requested = language.strip().lower()
+        if not requested or requested == self._active_language:
+            return
+        if self._sherpa_onnx is None or self._model_dir is None:
+            return
+        self._recognizer = _create_recognizer(
+            self._sherpa_onnx,
+            self._entry,
+            self._model_dir,
+            language=requested,
+        )
+        self._active_language = requested
 
     def transcribe_array(
         self, audio_16k: NDArray[np.float32], language: str | None = None
     ) -> str:
-        del language
         if self._recognizer is None:
             raise RuntimeError(f"{self._entry.id} is not loaded")
         if audio_16k.size == 0:
             return ""
+        self._ensure_language(language)
         stream = self._recognizer.create_stream()
         stream.accept_waveform(16_000, audio_16k.astype(np.float32, copy=False))
         self._recognizer.decode_stream(stream)
@@ -120,6 +153,9 @@ class SherpaBackend:
     def release(self) -> None:
         if self._recognizer is not None:
             self._recognizer = None
+            self._sherpa_onnx = None
+            self._model_dir = None
+            self._active_language = "en"
             release_memory()
 
     def supports(self, language: str) -> bool:
