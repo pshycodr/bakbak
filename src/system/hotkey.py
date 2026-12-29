@@ -305,6 +305,8 @@ class HotkeyListener(QThread):
                     try:
                         for event in dev.read():
                             self._on_key_event(event)
+                    except BlockingIOError:
+                        continue
                     except OSError:
                         self._drop(key.data)
                 if time.monotonic() - last_scan > 5:

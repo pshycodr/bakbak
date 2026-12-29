@@ -196,6 +196,37 @@ class TestHandsFreeHotkeyListener(unittest.TestCase):
         )
         self.assertEqual(triggered, [])
 
+    def test_blocking_io_error_does_not_drop_keyboard_device(self) -> None:
+        from unittest.mock import MagicMock, patch
+
+        import evdev
+
+        listener = HotkeyListener(spec="ctrl+alt+space", settings_spec="ctrl+alt+s")
+        fake_dev = MagicMock(spec=evdev.InputDevice)
+        fake_dev.read.side_effect = BlockingIOError("EAGAIN")
+        fake_key = SimpleNamespace(fileobj=fake_dev, data="/dev/input/event0")
+        listener._devices = {"/dev/input/event0": fake_dev}
+
+        calls = 0
+
+        def fake_select(timeout: float = 0.2):
+            del timeout
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return [(fake_key, 1)]
+            listener._stop_event.set()
+            return []
+
+        with (
+            patch.object(listener._selector, "select", side_effect=fake_select),
+            patch.object(listener._selector, "close"),
+            patch.object(listener, "_drop") as drop_mock,
+        ):
+            listener.run()
+
+        drop_mock.assert_not_called()
+
 
 class TestHandsFreePillState(unittest.TestCase):
     def test_hands_free_pill_state_renders(self) -> None:
