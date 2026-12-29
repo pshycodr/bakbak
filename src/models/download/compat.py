@@ -110,6 +110,8 @@ class DownloadManager(AsyncDownloadManager):
             return
         for entry in entries:
             self.enqueue(entry)
+        if not self._active and not self._queue:
+            self.queue_finished.emit()
 
     def wait(self, timeout_ms: int = 0) -> bool:
         del timeout_ms

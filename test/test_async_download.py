@@ -455,3 +455,29 @@ class AllowedUrlTests(unittest.TestCase):
         self.assertFalse(
             is_allowed_url("https://evil.example.com/model.bin", extra_hosts=())
         )
+
+
+class DownloadManagerAndRemovalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        QApplication.instance() or QApplication([])
+
+    def test_start_emits_finished_when_all_entries_installed(self) -> None:
+        from models.download.compat import DownloadManager
+        from models.download.storage import model_install_dir
+
+        payload = b"already-installed-data"
+        entry = _make_entry("m-installed", "model.bin", payload)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            dest = model_install_dir(root, entry)
+            dest.mkdir(parents=True)
+            (dest / "model.bin").write_bytes(payload)
+
+            manager = DownloadManager()
+            results: list[tuple[bool, str]] = []
+            manager.finished.connect(lambda ok, message: results.append((ok, message)))
+            manager.start([entry], root)
+            self.assertEqual(results, [(True, "")])
+            manager.deleteLater()
+            QApplication.processEvents()
