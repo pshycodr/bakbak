@@ -41,8 +41,18 @@ class Recorder:
             total = self._total_samples
             if start_sample >= total or not self._chunks:
                 return np.empty(0, dtype=np.float32), total
-            audio = np.concatenate(self._chunks)
-        return audio[start_sample:], total
+            target = max(0, start_sample)
+            needed = total - target
+            selected: list[np.ndarray] = []
+            collected = 0
+            for chunk in reversed(self._chunks):
+                selected.append(chunk)
+                collected += chunk.size
+                if collected >= needed:
+                    break
+        selected.reverse()
+        audio = np.concatenate(selected)
+        return audio[audio.size - needed :], total
 
     def start(self, on_level: Callable[[float], None] | None = None) -> None:
         if self._stream is not None:
@@ -75,7 +85,11 @@ class Recorder:
             device=settings.input_device,
             callback=callback,
         )
-        stream.start()
+        try:
+            stream.start()
+        except Exception:
+            stream.close()
+            raise
         self._stream = stream
 
     def stop_array(self) -> np.ndarray:
