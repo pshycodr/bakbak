@@ -184,3 +184,41 @@ class RolesAndRoutingTests(unittest.TestCase):
                 self.assertEqual(fmt.calls, ["hello world"])
             finally:
                 settings.apply_snapshot(snap)
+
+    def test_hima_only_auto_language_routes_to_indian_engine(self) -> None:
+        recorded_calls: list[tuple[str, str | None]] = []
+
+        class _RecordingEngine:
+            def __init__(self, label: str) -> None:
+                self._label = label
+
+            def transcribe(self, _path: str, language: str | None) -> str:
+                recorded_calls.append((self._label, language))
+                return f"{self._label}:{language}"
+
+        class _RecordingTranscriber:
+            def engine_for(self, language: str | None) -> _RecordingEngine:
+                label = "hima" if language == "hi" else "whisper"
+                return _RecordingEngine(label)
+
+            def transcribe(self, path: str, language: str | None) -> str:
+                return self.engine_for(language).transcribe(path, language)
+
+        pipe = Pipeline(_FakeCleaner(), None, _RecordingTranscriber(), _FakeFormatter())
+        with patch.object(settings, "save"):
+            snapshot = settings.snapshot()
+            try:
+                settings.update(
+                    enabled_languages=["hi", "bn"],
+                    engines={
+                        "whisper_enabled": False,
+                        "hima_enabled": True,
+                        "english_engine": "hima",
+                    },
+                    pipeline={"cleaner_enabled": False, "formatter_enabled": False},
+                )
+                result = pipe.run("dummy.wav", language=None)
+                self.assertEqual(recorded_calls, [("hima", None)])
+                self.assertEqual(result.text, "hima:None")
+            finally:
+                settings.apply_snapshot(snapshot)

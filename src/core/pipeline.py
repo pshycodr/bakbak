@@ -57,8 +57,10 @@ class Pipeline:
                     enabled = settings.enabled_languages_list
                     language = enabled[0] if len(enabled) == 1 else None
 
-            if language == "en" and val.effective_english_engine == "hima":
-                text = self.transcriber.engine_for("hi").transcribe(clean_path, "en")
+            if val.effective_english_engine == "hima" and language in ("en", None):
+                text = self.transcriber.engine_for("hi").transcribe(
+                    clean_path, language
+                )
             else:
                 text = self.transcriber.transcribe(clean_path, language)
         finally:
