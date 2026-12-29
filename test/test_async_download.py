@@ -418,3 +418,40 @@ class AsyncDownloadTests(unittest.TestCase):
             self.assertTrue(is_entry_installed(root, entry))
             mgr.deleteLater()
             QApplication.processEvents()
+
+
+class AllowedUrlTests(unittest.TestCase):
+    def test_rejects_plaintext_http_for_huggingface_hosts(self) -> None:
+        from models.download.transfer import is_allowed_url
+
+        self.assertFalse(is_allowed_url("http://huggingface.co/model.bin"))
+        self.assertFalse(is_allowed_url("http://cdn-lfs.huggingface.co/model.bin"))
+        self.assertFalse(is_allowed_url("http://cdn.hf.co/model.bin"))
+        self.assertTrue(is_allowed_url("https://huggingface.co/model.bin"))
+        self.assertTrue(is_allowed_url("https://cdn-lfs.huggingface.co/model.bin"))
+        self.assertTrue(is_allowed_url("https://cdn.hf.co/model.bin"))
+
+    def test_allows_http_only_for_extra_hosts(self) -> None:
+        from models.download.transfer import is_allowed_url
+
+        self.assertTrue(
+            is_allowed_url(
+                "http://127.0.0.1:8080/model.bin", extra_hosts=("127.0.0.1",)
+            )
+        )
+        self.assertTrue(
+            is_allowed_url(
+                "https://127.0.0.1:8080/model.bin", extra_hosts=("127.0.0.1",)
+            )
+        )
+        self.assertFalse(
+            is_allowed_url("ftp://127.0.0.1:8080/model.bin", extra_hosts=("127.0.0.1",))
+        )
+        self.assertFalse(
+            is_allowed_url(
+                "http://huggingface.co/model.bin", extra_hosts=("127.0.0.1",)
+            )
+        )
+        self.assertFalse(
+            is_allowed_url("https://evil.example.com/model.bin", extra_hosts=())
+        )

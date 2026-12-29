@@ -33,12 +33,15 @@ def _is_transient_failure(err: QNetworkReply.NetworkError, status: object) -> bo
 
 def is_allowed_url(url_str: str, extra_hosts: tuple[str, ...] = ()) -> bool:
     parsed = urlparse(url_str)
-    if parsed.scheme not in ("https", "http"):
-        return False
     host = (parsed.hostname or "").lower()
     if not host:
         return False
-    if host in _DEFAULT_ALLOWED_EXACT or host in extra_hosts:
+    allowed_extra = {entry.lower() for entry in extra_hosts}
+    if host in allowed_extra:
+        return parsed.scheme in ("https", "http")
+    if parsed.scheme != "https":
+        return False
+    if host in _DEFAULT_ALLOWED_EXACT:
         return True
     return any(host.endswith(suffix) for suffix in _DEFAULT_ALLOWED_SUFFIXES)
 
