@@ -2,6 +2,28 @@
 
 All notable changes to BakBak are documented in this file.
 
+## [1.1.2] - 2026-12-29
+
+### Security
+
+- **User-scoped single-instance IPC socket:** Placed the local IPC socket inside `XDG_RUNTIME_DIR` (when available and within Unix socket path limits) with a per-user UID suffix fallback and `UserAccessOption` permissions so separate users on the same host cannot collide or interfere.
+- **HTTPS-only default Hugging Face downloads:** Updated `is_allowed_url()` to reject plaintext `http://` URLs for default Hugging Face hosts while keeping `http://` allowed only for explicitly configured test `extra_hosts`.
+
+### Fixed
+
+- **Finished signal when models are already installed:** Emitted `queue_finished` once at the end of `DownloadManager.start()` when no transfers are active or queued.
+- **Removed models reappearing or staying failed:** Removed matching `local/` and `hub/`/direct snapshot cache directories inside `models_dir` in `remove_model_files()`, added `AsyncDownloadManager.clear_state()`, and cleared cached state on UI removal.
+- **Hima-only CLI auto-language routing:** Routed `language=None` to `engine_for("hi")` in `Pipeline.run()` when `effective_english_engine` is `"hima"` instead of defaulting to the English model.
+- **English formatter gating and Pipeline UI alignment:** Gated S1-mini formatting in `Pipeline.run()` and `LiveSession` with `should_format_english()` so English text containing any non-ASCII/outside character is pasted as is, and enabled the formatter toggle and `s1-mini` requirement when Hima handles English.
+- **Microphone stream leak and long-recording performance:** Closed the PortAudio stream if `stream.start()` raises and updated `Recorder.read_since()` to concatenate only the trailing chunks covering `[start_sample, total)`.
+- **Pill status label on copy-only delivery:** Returned the `paste()` result from `output.deliver()` when `auto_paste` is enabled, forwarded `label` in `Bubble.show_done()`, and rendered `ctx.label_override or "Done"` in `DoneState.paint()`.
+- **Multilingual Sherpa language selection:** Parameterized `canary-180m-flash` and `cohere-transcribe-03-2026` recognizers with the requested language and rebuilt on language changes via `SherpaBackend._ensure_language()`.
+- **Folder picker hang and subprocess environment:** Added a 30 s timeout and `finally` DBus signal disconnect in `_pick_via_portal()`, and stripped `LD_LIBRARY_PATH` when invoking `zenity` and `kdialog`.
+- **Keyboard drop on transient `BlockingIOError`:** Caught `BlockingIOError` before `OSError` in `HotkeyListener.run()` so `EAGAIN` reads do not unregister the device.
+- **Onboarding default label, move error handling, and shutdown timeout:** Compared the onboarding folder label against `user_models_dir()`, caught `OSError` around `move_models()` with a warning dialog, and removed the unbounded second `session.wait()` call in `LiveApp.stop()`.
+- **Docs and UI copy alignment:** Updated `clear` and `s1-mini` sizes and `s1-mini` subtitle in `catalog.py`, CLI usage text in `src/main.py`, cancel modal copy in `models_modals.py`, and formatting note in `README.md`.
+- **Settings test screenshot output:** Wrote `test_real_settings_window_screenshots` outputs to a `TemporaryDirectory` instead of `reports/settings/` inside the repository.
+
 ## [1.1.1] - 2026-12-28
 
 ### Fixed

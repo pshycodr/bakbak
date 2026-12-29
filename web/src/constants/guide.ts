@@ -48,7 +48,7 @@ export const MASCOT_GUIDE_STOPS: GuideStop[] = [
   {
     sectionId: "install",
     mood: "done",
-    eyebrow: "Linux 1.1.1",
+    eyebrow: "Linux 1.1.2",
     message: "Grab the package for your distro and start dictating in minutes.",
   },
   {
