@@ -57,21 +57,20 @@ def is_entry_installed(models_dir: Path, entry: RegistryEntry) -> bool:
     return _has_all_files(model_install_dir(models_dir, entry), entry)
 
 
-def detect_hf_cache(entry: RegistryEntry, roots: list[Path]) -> Path | None:
+def _cache_dirs_for_root(root: Path, entry: RegistryEntry) -> tuple[Path, Path, Path]:
     slug = entry.source.repo.replace("/", "--")
+    base = root.expanduser()
+    local_dir = base / "local" / slug
+    snap_dir = base / "hub" / f"models--{slug}" / "snapshots" / entry.source.revision
+    direct_snap = base / f"models--{slug}" / "snapshots" / entry.source.revision
+    return local_dir, snap_dir, direct_snap
+
+
+def detect_hf_cache(entry: RegistryEntry, roots: list[Path]) -> Path | None:
     for root in roots:
-        base = root.expanduser()
-        local_dir = base / "local" / slug
-        if _has_all_files(local_dir, entry):
-            return local_dir
-        snap_dir = (
-            base / "hub" / f"models--{slug}" / "snapshots" / entry.source.revision
-        )
-        if _has_all_files(snap_dir, entry):
-            return snap_dir
-        direct_snap = base / f"models--{slug}" / "snapshots" / entry.source.revision
-        if _has_all_files(direct_snap, entry):
-            return direct_snap
+        for candidate in _cache_dirs_for_root(root, entry):
+            if _has_all_files(candidate, entry):
+                return candidate
     return None
 
 
@@ -109,6 +108,10 @@ def remove_model_files(
 ) -> None:
     if entry.id in protected_ids:
         raise ValueError(f"{entry.name} is currently in use and cannot be removed")
-    target = model_install_dir(models_dir, entry)
-    if target.exists():
-        shutil.rmtree(target)
+    candidates = (
+        model_install_dir(models_dir, entry),
+        *_cache_dirs_for_root(models_dir, entry),
+    )
+    for target in candidates:
+        if target.exists():
+            shutil.rmtree(target)

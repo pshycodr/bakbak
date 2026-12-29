@@ -56,6 +56,10 @@ class AsyncDownloadManager(QObject):
     def error_of(self, model_id: str) -> str:
         return self._errors.get(model_id, "")
 
+    def clear_state(self, model_id: str) -> None:
+        self._states.pop(model_id, None)
+        self._errors.pop(model_id, None)
+
     def enqueue(self, entry: RegistryEntry) -> None:
         if entry.id in self._active or any(e.id == entry.id for e in self._queue):
             return

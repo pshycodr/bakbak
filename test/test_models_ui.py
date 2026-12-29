@@ -319,3 +319,16 @@ class ModelsUiTests(unittest.TestCase):
 
         win.allow_close()
         win.close()
+
+    def test_remove_clears_failed_download_state(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manager, page = self._make_page(Path(temp_dir))
+            entry = page._by_id["whisper-tiny.en"]
+            manager._set_state(entry.id, "failed", "Disk full")
+            page.refresh_status(None)
+            self.assertEqual(page._effective_state(entry), "failed")
+            self.assertEqual(manager.error_of(entry.id), "Disk full")
+
+            page._on_remove(entry.id)
+            self.assertEqual(page._effective_state(entry), "not_installed")
+            self.assertEqual(manager.error_of(entry.id), "")

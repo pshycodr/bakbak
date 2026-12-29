@@ -309,6 +309,8 @@ class ModelsPage(QWidget):
         if entry is None:
             return
         remove_model_files(self._models_dir, entry, self._in_use_ids())
+        if hasattr(self._downloader, "clear_state"):
+            self._downloader.clear_state(model_id)
         self._toast.show_message(f"Removed {entry.name}.")
         self.refresh_status(None)
 

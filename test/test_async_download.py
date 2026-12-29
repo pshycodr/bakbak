@@ -481,3 +481,32 @@ class DownloadManagerAndRemovalTests(unittest.TestCase):
             self.assertEqual(results, [(True, "")])
             manager.deleteLater()
             QApplication.processEvents()
+
+    def test_remove_model_files_clears_local_and_hub_snapshots(self) -> None:
+        from models.download.storage import resolve_model_dir
+
+        payload = b"cached-model-data"
+        entry = _make_entry("m-cached", "model.bin", payload)
+        slug = entry.source.repo.replace("/", "--")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            local_dir = root / "local" / slug
+            local_dir.mkdir(parents=True)
+            (local_dir / "model.bin").write_bytes(payload)
+
+            snap_dir = (
+                root / "hub" / f"models--{slug}" / "snapshots" / entry.source.revision
+            )
+            snap_dir.mkdir(parents=True)
+            (snap_dir / "model.bin").write_bytes(payload)
+
+            direct_snap = root / f"models--{slug}" / "snapshots" / entry.source.revision
+            direct_snap.mkdir(parents=True)
+            (direct_snap / "model.bin").write_bytes(payload)
+
+            self.assertIsNotNone(resolve_model_dir(root, entry))
+            remove_model_files(root, entry, set())
+            self.assertFalse(local_dir.exists())
+            self.assertFalse(snap_dir.exists())
+            self.assertFalse(direct_snap.exists())
+            self.assertIsNone(resolve_model_dir(root, entry))
