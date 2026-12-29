@@ -1,9 +1,10 @@
+import os
 import shutil
 import subprocess
 import sys
 import uuid
 
-from PySide6.QtCore import SLOT, QEventLoop, QObject, QUrl, Slot
+from PySide6.QtCore import SLOT, QEventLoop, QObject, QTimer, QUrl, Slot
 from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PySide6.QtWidgets import QFileDialog, QWidget
 
@@ -11,8 +12,15 @@ _PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
 _PORTAL_PATH = "/org/freedesktop/portal/desktop"
 _FILE_CHOOSER_IFACE = "org.freedesktop.portal.FileChooser"
 _REQUEST_IFACE = "org.freedesktop.portal.Request"
+_PORTAL_TIMEOUT_MS = 30_000
 # PySide6 6.12 stubs declare bytes, but runtime QDBusConnection.connect requires str.
 _RESPONSE_SLOT = SLOT("on_response(uint,QVariantMap)")
+
+
+def _clean_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env.pop("LD_LIBRARY_PATH", None)
+    return env
 
 
 class _PortalResponseWaiter(QObject):
@@ -21,6 +29,11 @@ class _PortalResponseWaiter(QObject):
         self._loop = loop
         self.code = 2
         self.uris: list[str] = []
+        self.timed_out = False
+
+    def on_timeout(self) -> None:
+        self.timed_out = True
+        self._loop.quit()
 
     @Slot("uint", "QVariantMap")
     def on_response(self, response: int, results: dict[str, object]) -> None:
@@ -31,7 +44,12 @@ class _PortalResponseWaiter(QObject):
         self._loop.quit()
 
 
-def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
+def _pick_via_portal(
+    title: str,
+    start_dir: str,
+    *,
+    timeout_ms: int = _PORTAL_TIMEOUT_MS,
+) -> tuple[bool, str | None]:
     if not sys.platform.startswith("linux"):
         return False, None
     bus = QDBusConnection.sessionBus()
@@ -63,8 +81,20 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
     if not connected:
         return False, None
 
-    reply = iface.call("OpenFile", "", title, options)
-    if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+    try:
+        reply = iface.call("OpenFile", "", title, options)
+        if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+            return False, None
+
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(waiter.on_timeout)
+        timer.start(timeout_ms)
+        try:
+            loop.exec()
+        finally:
+            timer.stop()
+    finally:
         bus.disconnect(
             _PORTAL_SERVICE,
             request_path,
@@ -73,17 +103,8 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
             waiter,
             _RESPONSE_SLOT,  # pyright: ignore[reportArgumentType]
         )
+    if waiter.timed_out:
         return False, None
-
-    loop.exec()
-    bus.disconnect(
-        _PORTAL_SERVICE,
-        request_path,
-        _REQUEST_IFACE,
-        "Response",
-        waiter,
-        _RESPONSE_SLOT,  # pyright: ignore[reportArgumentType]
-    )
     if waiter.code != 0 or not waiter.uris:
         return True, None
     local = QUrl(waiter.uris[0]).toLocalFile()
@@ -91,6 +112,7 @@ def _pick_via_portal(title: str, start_dir: str) -> tuple[bool, str | None]:
 
 
 def _pick_via_cli(title: str, start_dir: str) -> tuple[bool, str | None]:
+    env = _clean_env()
     zenity = shutil.which("zenity")
     if zenity is not None:
         result = subprocess.run(
@@ -104,6 +126,7 @@ def _pick_via_cli(title: str, start_dir: str) -> tuple[bool, str | None]:
             capture_output=True,
             text=True,
             check=False,
+            env=env,
         )
         chosen = result.stdout.strip()
         return True, chosen if result.returncode == 0 and chosen else None
@@ -115,6 +138,7 @@ def _pick_via_cli(title: str, start_dir: str) -> tuple[bool, str | None]:
             capture_output=True,
             text=True,
             check=False,
+            env=env,
         )
         chosen = result.stdout.strip()
         return True, chosen if result.returncode == 0 and chosen else None

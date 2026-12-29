@@ -153,5 +153,67 @@ class DownloadErrorHandlingTests(unittest.TestCase):
                 shutdown_mock.assert_called_once()
 
 
+class FolderPickerTests(unittest.TestCase):
+    def test_cli_picker_strips_ld_library_path(self) -> None:
+        import os
+        from subprocess import CompletedProcess
+
+        from ui.onboarding.utils.folder_picker import _pick_via_cli
+
+        fake_result = CompletedProcess(args=[], returncode=0, stdout="/tmp/models\n")
+        for tool_name in ("zenity", "kdialog"):
+            with (
+                patch.dict(os.environ, {"LD_LIBRARY_PATH": "/bad/lib"}, clear=False),
+                patch(
+                    "ui.onboarding.utils.folder_picker.shutil.which",
+                    side_effect=lambda name, active=tool_name: (
+                        f"/usr/bin/{name}" if name == active else None
+                    ),
+                ),
+                patch(
+                    "ui.onboarding.utils.folder_picker.subprocess.run",
+                    return_value=fake_result,
+                ) as run_mock,
+            ):
+                handled, chosen = _pick_via_cli("Pick folder", "/tmp")
+            self.assertTrue(handled)
+            self.assertEqual(chosen, "/tmp/models")
+            self.assertNotIn("LD_LIBRARY_PATH", run_mock.call_args.kwargs["env"])
+
+    def test_portal_picker_times_out_cleanly(self) -> None:
+        from unittest.mock import MagicMock
+
+        from PySide6.QtDBus import QDBusMessage
+
+        from ui.onboarding.utils.folder_picker import _pick_via_portal
+
+        fake_bus = MagicMock()
+        fake_bus.isConnected.return_value = True
+        fake_bus.baseService.return_value = ":1.99"
+        fake_bus.connect.return_value = True
+
+        fake_iface = MagicMock()
+        fake_iface.isValid.return_value = True
+        fake_reply = MagicMock()
+        fake_reply.type.return_value = QDBusMessage.MessageType.ReplyMessage
+        fake_iface.call.return_value = fake_reply
+
+        with (
+            patch("ui.onboarding.utils.folder_picker.sys.platform", "linux"),
+            patch(
+                "ui.onboarding.utils.folder_picker.QDBusConnection.sessionBus",
+                return_value=fake_bus,
+            ),
+            patch(
+                "ui.onboarding.utils.folder_picker.QDBusInterface",
+                return_value=fake_iface,
+            ),
+        ):
+            handled, chosen = _pick_via_portal("Pick folder", "/tmp", timeout_ms=20)
+        self.assertFalse(handled)
+        self.assertIsNone(chosen)
+        fake_bus.disconnect.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()
