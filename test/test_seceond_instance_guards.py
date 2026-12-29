@@ -1,10 +1,13 @@
+import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import PropertyMock, patch
 
 from PySide6.QtCore import QCoreApplication
 
 from system import output
-from system.single_instance import SingleInstanceServer, notify_running
+from system.single_instance import SingleInstanceServer, notify_running, server_name
 
 
 class PasteKeycodeTests(unittest.TestCase):
@@ -52,4 +55,42 @@ class SingleInstanceTests(unittest.TestCase):
         finally:
             server.stop()
             server.deleteLater()
+            QCoreApplication.processEvents()
+
+    def test_server_name_prefers_xdg_runtime_dir(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as runtime_dir,
+            patch.dict(os.environ, {"XDG_RUNTIME_DIR": runtime_dir}, clear=False),
+        ):
+            self.assertEqual(server_name(), str(Path(runtime_dir) / "bakbak-ipc"))
+
+    def test_server_name_falls_back_to_uid_suffix(self) -> None:
+        with (
+            patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}, clear=False),
+            patch.object(os, "getuid", return_value=4242),
+        ):
+            self.assertEqual(server_name(), "bakbak-ipc-4242")
+
+    def test_distinct_users_do_not_collide(self) -> None:
+        server_first = SingleInstanceServer()
+        server_second = SingleInstanceServer()
+        try:
+            with (
+                patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}, clear=False),
+                patch.object(os, "getuid", return_value=41001),
+            ):
+                self.assertTrue(server_first.start())
+                self.assertTrue(notify_running("ping"))
+            with (
+                patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}, clear=False),
+                patch.object(os, "getuid", return_value=41002),
+            ):
+                self.assertFalse(notify_running("ping"))
+                self.assertTrue(server_second.start())
+                self.assertTrue(notify_running("ping"))
+        finally:
+            server_first.stop()
+            server_second.stop()
+            server_first.deleteLater()
+            server_second.deleteLater()
             QCoreApplication.processEvents()
