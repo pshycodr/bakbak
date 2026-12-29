@@ -274,51 +274,61 @@ class ModelsUiTests(unittest.TestCase):
                 self.assertEqual(mock_hw.call_count, 1)
 
     def test_real_settings_window_screenshots(self) -> None:
-        out_dir = Path("reports/settings")
-        out_dir.mkdir(parents=True, exist_ok=True)
-        win = SettingsWindow()
-        win._outer_stack.setCurrentIndex(0)
-        win._select_page(2)
-        win.resize(960, 680)
-        win.show()
-        QTest.qWait(220)
-        QApplication.processEvents()
+        with tempfile.TemporaryDirectory() as temp_dir:
+            out_dir = Path(temp_dir)
+            win = SettingsWindow()
+            win._outer_stack.setCurrentIndex(0)
+            win._select_page(2)
+            win.resize(960, 680)
+            win.show()
+            QTest.qWait(220)
+            QApplication.processEvents()
 
-        win.apply_theme("light")
-        QApplication.processEvents()
-        win.grab().save(str(out_dir / "models_light.png"))
+            win.apply_theme("light")
+            QApplication.processEvents()
+            self.assertTrue(win.grab().save(str(out_dir / "models_light.png")))
 
-        win.apply_theme("dark")
-        QApplication.processEvents()
-        win.grab().save(str(out_dir / "models_dark.png"))
+            win.apply_theme("dark")
+            QApplication.processEvents()
+            self.assertTrue(win.grab().save(str(out_dir / "models_dark.png")))
 
-        row = win.models_page._rows["whisper-tiny.en"]
-        row.sync_state("downloading")
-        row.set_progress(48, 100, 3_500_000.0, 12)
-        from PySide6.QtWidgets import QScrollArea
+            row = win.models_page._rows["whisper-tiny.en"]
+            row.sync_state("downloading")
+            row.set_progress(48, 100, 3_500_000.0, 12)
+            from PySide6.QtWidgets import QScrollArea
 
-        vp = win.models_page.parentWidget()
-        scroll = vp.parentWidget() if vp is not None else None
-        if isinstance(scroll, QScrollArea):
-            scroll.ensureWidgetVisible(row)
-        QApplication.processEvents()
-        win.grab().save(str(out_dir / "models_downloading.png"))
-        if isinstance(scroll, QScrollArea):
-            scroll.verticalScrollBar().setValue(0)
+            vp = win.models_page.parentWidget()
+            scroll = vp.parentWidget() if vp is not None else None
+            if isinstance(scroll, QScrollArea):
+                scroll.ensureWidgetVisible(row)
+            QApplication.processEvents()
+            self.assertTrue(win.grab().save(str(out_dir / "models_downloading.png")))
+            if isinstance(scroll, QScrollArea):
+                scroll.verticalScrollBar().setValue(0)
 
-        with patch.object(settings, "save"):
-            snap = settings.snapshot()
-            try:
-                settings.update(ui={"reduce_motion": True})
-                win.models_page._open_drawer("hima-asr-onnx-int8")
-                QApplication.processEvents()
-                win.grab().save(str(out_dir / "models_panel_open.png"))
-                win.models_page._close_drawer()
-            finally:
-                settings.apply_snapshot(snap)
+            with patch.object(settings, "save"):
+                snap = settings.snapshot()
+                try:
+                    settings.update(ui={"reduce_motion": True})
+                    win.models_page._open_drawer("hima-asr-onnx-int8")
+                    QApplication.processEvents()
+                    self.assertTrue(
+                        win.grab().save(str(out_dir / "models_panel_open.png"))
+                    )
+                    win.models_page._close_drawer()
+                finally:
+                    settings.apply_snapshot(snap)
 
-        win.allow_close()
-        win.close()
+            for name in (
+                "models_light.png",
+                "models_dark.png",
+                "models_downloading.png",
+                "models_panel_open.png",
+            ):
+                self.assertGreater((out_dir / name).stat().st_size, 0)
+
+            win.allow_close()
+            win.close()
 
     def test_remove_clears_failed_download_state(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
