@@ -88,8 +88,7 @@ class LiveApp(QObject):
         if self._session is not None:
             self._stopping_session = True
             self._session.cancel()
-            if not self._session.wait(5000):
-                self._session.wait()
+            self._session.wait(5000)
         self._recorder.stop_array()
         self._listener.stop()
         if self._listener.isRunning():

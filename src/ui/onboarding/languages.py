@@ -16,6 +16,7 @@ from constants.settings import settings
 from constants.validation import ConfigValidation, validate_config
 from models.catalog import validate_models_dir
 from schemas.models import RegistryEntry
+from system.paths import user_models_dir
 from ui.onboarding.constants.languages import (
     DEFAULT_LANGUAGE_CODES,
     LANGUAGE_OPTIONS,
@@ -201,7 +202,7 @@ class LanguagesPage(QWidget):
         self._refresh_ui()
 
     def _update_folder_button_label(self) -> None:
-        default_dir = str(settings.models_dir)
+        default_dir = str(user_models_dir())
         label = contract_home_path(self._models_dir)
         if Path(self._models_dir).expanduser() == Path(default_dir).expanduser():
             label = f"{label} (default)"
@@ -229,7 +230,7 @@ class LanguagesPage(QWidget):
             }}
             """
         )
-        default_dir = str(settings.models_dir)
+        default_dir = str(user_models_dir())
         alt_dir = str(_ALT_MODELS_DIR)
         default_action = menu.addAction(f"{contract_home_path(default_dir)} (default)")
         alt_action = (

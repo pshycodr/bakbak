@@ -215,5 +215,64 @@ class FolderPickerTests(unittest.TestCase):
         fake_bus.disconnect.assert_called_once()
 
 
+class DefaultFolderAndShutdownTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        from PySide6.QtWidgets import QApplication
+
+        QApplication.instance() or QApplication([])
+
+    def test_languages_page_labels_only_real_default_dir(self) -> None:
+        from models.registry import index_registry, load_registry
+        from ui.onboarding.languages import LanguagesPage
+
+        page = LanguagesPage(index_registry(load_registry()))
+        self.addCleanup(page.deleteLater)
+        with patch(
+            "ui.onboarding.languages.user_models_dir",
+            return_value=Path("/home/tester/.cache/huggingface"),
+        ):
+            page._models_dir = "/custom/models"
+            page._update_folder_button_label()
+            self.assertNotIn("(default)", page.folder_button.text())
+
+            page._models_dir = "/home/tester/.cache/huggingface"
+            page._update_folder_button_label()
+            self.assertIn("(default)", page.folder_button.text())
+
+    def test_settings_save_handles_move_models_oserror(self) -> None:
+        from ui.settings_window import SettingsWindow
+
+        win = SettingsWindow()
+        self.addCleanup(win.deleteLater)
+        win._pending_folder_move = (Path("/tmp/src"), Path("/tmp/dst"))
+        with (
+            patch(
+                "ui.settings_window.move_models",
+                side_effect=OSError("Permission denied"),
+            ),
+            patch("ui.settings_window.QMessageBox.warning") as warn_mock,
+            patch("ui.settings_window.settings.apply_snapshot") as apply_mock,
+        ):
+            win._save_changes()
+        warn_mock.assert_called_once()
+        apply_mock.assert_not_called()
+        self.assertIsNotNone(win._pending_folder_move)
+
+    def test_app_stop_does_not_wait_unbounded_on_session(self) -> None:
+        from unittest.mock import MagicMock
+
+        from app import LiveApp
+
+        fake_self = MagicMock()
+        fake_session = MagicMock()
+        fake_session.wait.return_value = False
+        fake_self._session = fake_session
+        fake_self._settings_window = None
+        LiveApp.stop(fake_self)
+        fake_session.cancel.assert_called_once()
+        fake_session.wait.assert_called_once_with(5000)
+
+
 if __name__ == "__main__":
     unittest.main()

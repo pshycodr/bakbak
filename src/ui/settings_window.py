@@ -513,7 +513,15 @@ class SettingsWindow(QMainWindow):
     def _save_changes(self) -> None:
         if self._pending_folder_move is not None:
             src_dir, dst_dir = self._pending_folder_move
-            move_models(src_dir, dst_dir)
+            try:
+                move_models(src_dir, dst_dir)
+            except OSError as exc:
+                QMessageBox.warning(
+                    self,
+                    "Could not move models",
+                    f"Failed to move models to {dst_dir}:\n{exc}",
+                )
+                return
             self._pending_folder_move = None
 
         val = self._validate_draft()
