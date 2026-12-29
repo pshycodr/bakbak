@@ -30,7 +30,12 @@ def describe_routing(
             "Paste",
         ]
     else:
-        en_steps = [*prefix, "Hima ASR", "Paste"]
+        en_steps = [
+            *prefix,
+            "Hima ASR",
+            *(["S1-mini"] if formatter_enabled else []),
+            "Paste",
+        ]
     lines.append(f"English:  {' → '.join(en_steps)}")
 
     if hima_enabled:
@@ -173,13 +178,12 @@ class PipelinePage(QWidget):
             self.detector_row.helper_label.setText(det_msg)
             self.detector_toggle.setToolTip(det_msg)
 
-            whisper_used_for_en = (
-                engines["whisper_enabled"]
-                and validation.effective_english_engine == "whisper"
+            has_any_engine = bool(engines["whisper_enabled"]) or bool(
+                engines["hima_enabled"]
             )
-            self.formatter_toggle.setEnabled(whisper_used_for_en)
-            if not whisper_used_for_en:
-                reason = "Disabled because English does not route through Whisper."
+            self.formatter_toggle.setEnabled(has_any_engine)
+            if not has_any_engine:
+                reason = "Disabled because no speech engine is enabled."
                 self.formatter_toggle.setToolTip(reason)
                 self.formatter_row.set_status_note(reason)
             else:

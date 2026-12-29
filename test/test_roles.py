@@ -222,3 +222,42 @@ class RolesAndRoutingTests(unittest.TestCase):
                 self.assertEqual(result.text, "hima:None")
             finally:
                 settings.apply_snapshot(snapshot)
+
+    def test_formatter_skips_english_text_with_outside_characters(self) -> None:
+        from core.pipeline import should_format_english
+
+        self.assertTrue(should_format_english("Hello, world! It's 2026."))
+        self.assertFalse(should_format_english("hello नमस्ते"))
+        self.assertFalse(should_format_english("café"))
+        self.assertFalse(should_format_english("   "))
+
+        formatter = _FakeFormatter()
+        pipe = Pipeline(_FakeCleaner(), None, _FakeTranscriber("hello नमस्ते"), formatter)
+        with patch.object(settings, "save"):
+            snapshot = settings.snapshot()
+            try:
+                settings.update(
+                    engines={
+                        "whisper_enabled": True,
+                        "hima_enabled": True,
+                        "english_engine": "hima",
+                    },
+                    pipeline={"cleaner_enabled": False, "formatter_enabled": True},
+                )
+                result = pipe.run("dummy.wav", language="en")
+                self.assertEqual(result.text, "hello नमस्ते")
+                self.assertEqual(formatter.calls, [])
+            finally:
+                settings.apply_snapshot(snapshot)
+
+    def test_describe_routing_includes_formatter_for_hima_english(self) -> None:
+        from ui.pipeline_page import describe_routing
+
+        lines = describe_routing(
+            whisper_enabled=True,
+            hima_enabled=True,
+            english_engine="hima",
+            cleaner_enabled=False,
+            formatter_enabled=True,
+        )
+        self.assertIn("S1-mini", lines[0])

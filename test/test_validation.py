@@ -50,7 +50,7 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(res.formatter_required)
         self.assertEqual(set(res.required_models), {"whisper", "clear", "s1-mini"})
 
-    def test_indic_only_preset_skips_detector_and_formatter(self) -> None:
+    def test_indic_only_preset_skips_detector_and_keeps_formatter(self) -> None:
         res = validate_config(
             whisper_enabled=False,
             hima_enabled=True,
@@ -63,10 +63,10 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(res.english_engine_locked)
         self.assertEqual(res.effective_english_engine, "hima")
         self.assertFalse(res.detector_required)
-        self.assertFalse(res.formatter_required)
-        self.assertEqual(set(res.required_models), {"hima", "clear"})
+        self.assertTrue(res.formatter_required)
+        self.assertEqual(set(res.required_models), {"hima", "clear", "s1-mini"})
 
-    def test_both_engines_with_hima_for_english_skips_s1_mini(self) -> None:
+    def test_both_engines_with_hima_for_english_keeps_s1_mini(self) -> None:
         res = validate_config(
             whisper_enabled=True,
             hima_enabled=True,
@@ -77,8 +77,10 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(res.valid)
         self.assertTrue(res.detector_required)
         self.assertFalse(res.cleaner_required)
-        self.assertFalse(res.formatter_required)
-        self.assertEqual(set(res.required_models), {"whisper", "hima", "detector"})
+        self.assertTrue(res.formatter_required)
+        self.assertEqual(
+            set(res.required_models), {"whisper", "hima", "detector", "s1-mini"}
+        )
 
 
 if __name__ == "__main__":

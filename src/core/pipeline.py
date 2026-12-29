@@ -1,4 +1,5 @@
 import os
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -13,6 +14,13 @@ from models.catalog import (
     get_model_specs,
     resolve_model_dir,
 )
+
+_ENGLISH_ONLY_PATTERN = re.compile(r"^[A-Za-z0-9\s.,!?'\"():;\-]+$")
+
+
+def should_format_english(text: str) -> bool:
+    stripped = text.strip()
+    return bool(stripped) and _ENGLISH_ONLY_PATTERN.fullmatch(stripped) is not None
 
 
 @dataclass
@@ -67,7 +75,11 @@ class Pipeline:
             if clean_path != path:
                 os.remove(clean_path)
 
-        if language == "en" and settings.formatter_enabled:
+        if (
+            language == "en"
+            and settings.formatter_enabled
+            and should_format_english(text)
+        ):
             if on_stage is not None:
                 on_stage("formatting")
             text = self.formatter.format(text)

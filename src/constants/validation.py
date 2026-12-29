@@ -48,9 +48,7 @@ def validate_config(
 
     detector_required = whisper_enabled and hima_enabled
     cleaner_required = cleaner_enabled
-    formatter_required = (
-        formatter_enabled and whisper_enabled and effective_english == "whisper"
-    )
+    formatter_required = formatter_enabled and (whisper_enabled or hima_enabled)
 
     required: list[str] = []
     if whisper_enabled:

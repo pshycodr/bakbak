@@ -18,7 +18,7 @@ from constants.config import (
     VAD_MIN_SILENCE_MS,
 )
 from constants.settings import settings
-from core.pipeline import Pipeline
+from core.pipeline import Pipeline, should_format_english
 from models.catalog import ModelNotInstalledError
 from models.lazy import release_memory
 from system import output
@@ -286,7 +286,11 @@ class LiveSession(QThread):
             if self._cancelled:
                 return
             full_transcript = " ".join(committed_parts).strip()
-            if language == "en" and full_transcript and settings.formatter_enabled:
+            if (
+                language == "en"
+                and settings.formatter_enabled
+                and should_format_english(full_transcript)
+            ):
                 self.stage.emit("formatting")
                 final_text = self._pipeline.formatter.format(full_transcript)
                 if self._cancelled:
