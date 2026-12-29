@@ -45,7 +45,7 @@ BakBak is a local voice dictation app for Linux. Hold a global shortcut (`ctrl+a
 - **Redesigned onboarding wizard:** Guided first-run setup for languages, model selection, native desktop portal folder picking, resumable model downloads with live speed/ETA, and a mini runner game while downloading.
 - **Per-language model routing:** Assign separate models for English, Indian languages, and other languages from the Models page.
 - **Noise cleanup:** Studio (`clear-studio.onnx`) and Natural (`clear-natural.onnx`) speech enhancement modes.
-- **English formatting:** Optional local formatting and punctuation cleanup with S1-mini (`s1-mini-q4_k_m.gguf`) on English transcripts.
+- **English formatting:** Optional local formatting and punctuation cleanup with S1-mini (`s1-mini-q4_k_m.gguf`) on pure English transcripts.
 - **On-demand memory management:** Models load when dictation starts and unload afterwards so idle memory stays low.
 - **Settings window and system tray:** Configure hotkeys, microphone, languages, models, theme (System, Dark, Light), and autostart without editing config files.
 - **CLI transcription:** Transcribe an audio file directly with `bakbak <audio_file> [language]`.

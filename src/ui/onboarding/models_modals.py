@@ -291,13 +291,12 @@ class CancelDownloadModal(_ModalBackdrop):
     def show_for_bytes(self, done_bytes: int) -> None:
         if done_bytes >= 1024 * 1024:
             text = (
-                f"{format_size_mb_gb(done_bytes)} downloaded so far will be deleted. "
-                "You'll need to start over if you go back."
+                f"{format_size_mb_gb(done_bytes)} downloaded so far will be removed. "
+                "The unfinished download will stop and restart from the beginning next time."
             )
         else:
             text = (
-                "Progress from this download will be deleted. "
-                "You'll need to start over if you go back."
+                "This cancels the download and removes the unfinished download files."
             )
         self._body.setText(text)
         self.show()

@@ -26,7 +26,7 @@ def main() -> None:
     else:
         sys.exit(
             "usage: bakbak [--settings | --version | --self-test] | "
-            "python main.py audio_file [language]"
+            "bakbak <audio_file> [language]"
         )
 
 

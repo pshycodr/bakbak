@@ -119,7 +119,7 @@ def get_model_specs(
             subtitle="Removes background noise before transcription.",
             repo=CLEAR_REPO,
             revision="main",
-            approx_bytes=15 * 1024 * 1024,
+            approx_bytes=24_801_006,
             files=(
                 ModelFile(
                     rel_path=clear_file, url=_hf_url(CLEAR_REPO, "main", clear_file)
@@ -131,10 +131,10 @@ def get_model_specs(
         "s1-mini": ModelSpec(
             model_id="s1-mini",
             title="S1-mini formatter (Q4_K_M)",
-            subtitle="Cleans punctuation, casing, and structure for Whisper output.",
+            subtitle="Cleans punctuation, casing, and structure for English output.",
             repo="superwhisper/s1-mini-GGUF",
             revision="main",
-            approx_bytes=400 * 1024 * 1024,
+            approx_bytes=484_219_808,
             files=(
                 ModelFile(
                     rel_path="s1-mini-q4_k_m.gguf",
