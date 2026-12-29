@@ -208,9 +208,8 @@ class Bubble(QWidget):
         self._begin(StateId.FORMATTING)
 
     def show_done(self, text: str = "Done") -> None:
-        del text
         self._stop_recording_text()
-        self._begin(StateId.DONE, hold_ms=_HOLD_DONE_MS)
+        self._begin(StateId.DONE, label=text, hold_ms=_HOLD_DONE_MS)
 
     def show_error(self, text: str) -> None:
         self._stop_recording_text()

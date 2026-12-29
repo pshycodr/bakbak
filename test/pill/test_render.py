@@ -126,6 +126,37 @@ class RenderSanityTests(unittest.TestCase):
             self.assertLess(_mean_channel_diff(imgs[0], expected_start), 1.0)
             self.assertLess(_mean_channel_diff(imgs[2], expected_end), 1.0)
 
+    def test_done_state_renders_custom_label_and_overlay_forwards_it(self) -> None:
+        from unittest.mock import patch
+
+        from ui.overlay import Bubble
+
+        img = QImage(PILL_W, PILL_H, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(img)
+        try:
+            ctx = RenderContext(
+                theme=DARK_PILL,
+                show_label=True,
+                with_background=True,
+                level_at=lambda _d: 0.4,
+                label_override="Copied",
+            )
+            with patch("ui.pill.states.done.draw_label") as draw_label_mock:
+                DoneState().paint(painter, 1.0, ctx)
+        finally:
+            painter.end()
+        self.assertEqual(draw_label_mock.call_args.args[2], "Copied")
+
+        bubble = Bubble()
+        try:
+            with patch.object(bubble.pill, "show_state") as show_state_mock:
+                bubble.show_done("Copied")
+            self.assertEqual(show_state_mock.call_args.kwargs["label"], "Copied")
+        finally:
+            bubble.hide_now()
+            bubble.deleteLater()
+
 
 if __name__ == "__main__":
     unittest.main()

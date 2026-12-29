@@ -89,5 +89,5 @@ def deliver(text: str) -> bool:
     """Copy text to the clipboard and optionally paste into the focused window."""
     copied = copy_to_clipboard(text)
     if copied and settings.auto_paste:
-        paste()
+        return paste()
     return copied

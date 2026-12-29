@@ -77,4 +77,6 @@ class DoneState:
             pts = [(cx - 6.0, 27.0), (cx - 1.5, 31.5), (cx + 6.5, 21.5)]
             painter.drawPath(polyline_prefix(pts, tick_frac))
 
-        draw_label(painter, ctx, "Done", alpha=clamp((t - 0.5) / 0.3))
+        draw_label(
+            painter, ctx, ctx.label_override or "Done", alpha=clamp((t - 0.5) / 0.3)
+        )

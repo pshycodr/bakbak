@@ -37,6 +37,32 @@ class PasteKeycodeTests(unittest.TestCase):
         self.assertTrue(any(cmd[0] == "wtype" for cmd in cmds))
         self.assertTrue(any(cmd[0] == "xdotool" for cmd in cmds))
 
+    def test_deliver_returns_false_when_paste_fails(self) -> None:
+        with (
+            patch.object(
+                type(output.settings),
+                "auto_paste",
+                new_callable=PropertyMock,
+                return_value=True,
+            ),
+            patch("system.output.copy_to_clipboard", return_value=True),
+            patch("system.output.paste", return_value=False),
+        ):
+            self.assertFalse(output.deliver("hello"))
+
+    def test_deliver_returns_true_when_copy_and_paste_succeed(self) -> None:
+        with (
+            patch.object(
+                type(output.settings),
+                "auto_paste",
+                new_callable=PropertyMock,
+                return_value=True,
+            ),
+            patch("system.output.copy_to_clipboard", return_value=True),
+            patch("system.output.paste", return_value=True),
+        ):
+            self.assertTrue(output.deliver("hello"))
+
 
 class SingleInstanceTests(unittest.TestCase):
     @classmethod
