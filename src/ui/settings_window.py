@@ -34,6 +34,7 @@ from schemas.models import RegistryEntry
 from system.update_checker import UpdateChecker
 from ui.about_page import AboutPage
 from ui.general_page import GeneralPage
+from ui.labs import LabsPage
 from ui.languages_page import LanguagesPage
 from ui.models import ModelsPage
 from ui.pipeline_page import PipelinePage
@@ -97,12 +98,14 @@ class SettingsWindow(QMainWindow):
         self.languages_page = LanguagesPage()
         self.models_page = ModelsPage(self._downloader)
         self.pipeline_page = PipelinePage()
+        self.labs_page = LabsPage()
         self.about_page = AboutPage()
 
         self._pages.addWidget(self._wrap_scroll(self.general_page))
         self._pages.addWidget(self._wrap_scroll(self.languages_page))
         self._pages.addWidget(self._wrap_scroll(self.models_page))
         self._pages.addWidget(self._wrap_scroll(self.pipeline_page))
+        self._pages.addWidget(self._wrap_scroll(self.labs_page))
         self._pages.addWidget(self._wrap_scroll(self.about_page))
         right_col.addWidget(self._pages, 1)
 
@@ -146,6 +149,7 @@ class SettingsWindow(QMainWindow):
         self.pipeline_page.draft_changed.connect(
             lambda: self._on_page_edited("pipeline")
         )
+        self.labs_page.draft_changed.connect(lambda: self._on_page_edited("labs"))
 
         self.models_page.folder_change_requested.connect(self._on_folder_requested)
         self.models_page.remove_model_requested.connect(self._on_remove_model)
@@ -190,6 +194,7 @@ class SettingsWindow(QMainWindow):
                 ("languages", "Languages"),
                 ("models", "Models"),
                 ("pipeline", "Pipeline"),
+                ("labs", "Labs"),
                 ("about", "About"),
             ]
         ):
@@ -384,6 +389,7 @@ class SettingsWindow(QMainWindow):
             )
         self.models_page.set_theme(theme)
         self.pipeline_page.set_theme(theme)
+        self.labs_page.set_theme(theme)
         self.general_page.set_theme(theme)
         self.about_page.set_theme(theme)
         self.update_banner.set_theme(theme)
@@ -437,6 +443,8 @@ class SettingsWindow(QMainWindow):
             self.models_page.write_to_draft(self._draft)
         elif source == "pipeline":
             self.pipeline_page.write_to_draft(self._draft)
+        elif source == "labs":
+            self.labs_page.write_to_draft(self._draft)
         self._refresh_all_pages()
 
     def _refresh_all_pages(self) -> None:
@@ -447,6 +455,7 @@ class SettingsWindow(QMainWindow):
             self._draft, val
         )
         self.pipeline_page.sync_from_draft(self._draft, val)
+        self.labs_page.sync_from_draft(self._draft)
 
         dirty = json.dumps(self._draft, sort_keys=True) != json.dumps(
             settings.snapshot(), sort_keys=True

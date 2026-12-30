@@ -61,6 +61,20 @@ _ICONS = {
         '<path d="M6.4 8.1 10.6 15.9"/>'
         '<path d="M17.6 8.1 13.4 15.9"/></svg>'
     ),
+    "labs": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M9 3h6"/>'
+        '<path d="M10 3v5.6L5.1 17.5A2 2 0 0 0 6.8 20.5h10.4a2 2 0 0 0 1.7-3L14 8.6V3"/>'
+        '<path d="M7.5 14.5h9"/></svg>'
+    ),
+    "term": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="4" width="18" height="16" rx="2"/>'
+        '<path d="m7 9 3 3-3 3"/>'
+        '<path d="M13 15h4"/></svg>'
+    ),
     "general": (
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
