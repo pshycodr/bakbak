@@ -93,7 +93,7 @@ class SingleInstanceTests(unittest.TestCase):
     def test_server_name_falls_back_to_uid_suffix(self) -> None:
         with (
             patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}, clear=False),
-            patch.object(os, "getuid", return_value=4242),
+            patch.object(os, "getuid", return_value=4242, create=True),
         ):
             self.assertEqual(server_name(), "bakbak-ipc-4242")
 
@@ -103,13 +103,13 @@ class SingleInstanceTests(unittest.TestCase):
         try:
             with (
                 patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}, clear=False),
-                patch.object(os, "getuid", return_value=41001),
+                patch.object(os, "getuid", return_value=41001, create=True),
             ):
                 self.assertTrue(server_first.start())
                 self.assertTrue(notify_running("ping"))
             with (
                 patch.dict(os.environ, {"XDG_RUNTIME_DIR": ""}, clear=False),
-                patch.object(os, "getuid", return_value=41002),
+                patch.object(os, "getuid", return_value=41002, create=True),
             ):
                 self.assertFalse(notify_running("ping"))
                 self.assertTrue(server_second.start())

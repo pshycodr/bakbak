@@ -163,6 +163,7 @@ class FolderPickerTests(unittest.TestCase):
         fake_result = CompletedProcess(args=[], returncode=0, stdout="/tmp/models\n")
         for tool_name in ("zenity", "kdialog"):
             with (
+                patch("ui.onboarding.utils.folder_picker.sys.platform", "linux"),
                 patch.dict(os.environ, {"LD_LIBRARY_PATH": "/bad/lib"}, clear=False),
                 patch(
                     "ui.onboarding.utils.folder_picker.shutil.which",

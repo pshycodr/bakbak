@@ -75,6 +75,7 @@ class PackagingCoreTests(unittest.TestCase):
 
         with (
             tempfile.TemporaryDirectory() as temp_dir,
+            patch("system.autostart.sys.platform", "linux"),
             patch("system.autostart.is_supported", return_value=True),
             patch(
                 "system.autostart.QStandardPaths.writableLocation",
@@ -110,6 +111,7 @@ class OutputEnvironmentTests(unittest.TestCase):
             return subprocess.CompletedProcess(cmd, 0, b"", b"")
 
         with (
+            patch("system.output.sys.platform", "linux"),
             patch.dict(
                 "os.environ",
                 {
