@@ -1,0 +1,209 @@
+name: Build Windows (Beta)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional tag to build (v<pyproject version>). Leave empty to build the selected ref."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      UV_LINK_MODE: copy
+      CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON"
+      CMAKE_BUILD_PARALLEL_LEVEL: "4"
+      CARGO_BUILD_JOBS: "4"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag != '' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+
+      - name: Verify version matches optional tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          $version = python -c "import tomllib, pathlib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])"
+          $version = $version.Trim()
+          if ($env:INPUT_TAG -and $env:INPUT_TAG -ne "v$version") {
+            throw "Tag '$env:INPUT_TAG' does not match pyproject.toml version 'v$version'"
+          }
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.13
+        run: uv python install 3.13
+
+      - name: Set up Rust toolchain for deepfilterlib
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-deepfilterlib
+          cache-on-failure: "true"
+
+      - name: Restore Nuitka and clcache
+        id: nuitka-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/AppData/Local/Nuitka/Nuitka/Cache
+          key: bakbak-nuitka-win-${{ hashFiles('pyproject.toml', 'uv.lock', 'scripts/build_nuitka.py') }}-${{ github.sha }}
+          restore-keys: |
+            bakbak-nuitka-win-${{ hashFiles('pyproject.toml', 'uv.lock', 'scripts/build_nuitka.py') }}-
+            bakbak-nuitka-win-
+
+      - name: Sync dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s test -v
+
+      - name: Build Nuitka standalone executable
+        env:
+          BAKBAK_NUITKA_JOBS: "4"
+        run: uv run python scripts/build_nuitka.py --output-dir dist/nuitka
+
+      - name: Save Nuitka and clcache
+        if: always() && steps.nuitka-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/AppData/Local/Nuitka/Nuitka/Cache
+          key: ${{ steps.nuitka-cache.outputs.cache-primary-key }}
+
+      - name: Smoke test standalone build
+        run: |
+          $exe = "dist\nuitka\main.dist\bakbak.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Expected standalone executable not found at $exe"
+          }
+          .\packaging\windows\invoke_check.ps1 -ExePath $exe -Arguments "--version" -ExpectedText "bakbak $env:APP_VERSION"
+          .\packaging\windows\invoke_check.ps1 -ExePath $exe -Arguments "--self-test" -ExpectedText "self-test ok"
+
+      - name: Package portable ZIP and Inno Setup installer
+        run: |
+          .\packaging\windows\package_from_dist.ps1 `
+            -DistDir "dist\nuitka\main.dist" `
+            -OutDir "out\windows" `
+            -Version "$env:APP_VERSION"
+
+      - name: Test silent install, upgrade preservation, and uninstall
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = "out\windows\bakbak-$env:APP_VERSION-windows-x86_64-setup.exe"
+          $installDir = Join-Path $env:LOCALAPPDATA "Programs\BakBak"
+          $configDir = Join-Path $env:APPDATA "bakbak"
+          $sentinel = Join-Path $configDir "upgrade-sentinel.txt"
+          $logDir = Join-Path $env:RUNNER_TEMP "bakbak-inno-logs"
+          New-Item -ItemType Directory -Force -Path $configDir, $logDir | Out-Null
+
+          function Stop-BakBakProcesses {
+            Get-Process -Name "bakbak" -ErrorAction SilentlyContinue | ForEach-Object {
+              & taskkill /F /T /PID $_.Id 2>$null | Out-Null
+            }
+          }
+
+          function Invoke-InnoStep {
+            param(
+              [string]$Label,
+              [string]$ExePath,
+              [string]$LogPath,
+              [int]$TimeoutSeconds = 90
+            )
+            Write-Host "==> $Label"
+            $innoArgs = @(
+              "/VERYSILENT",
+              "/SUPPRESSMSGBOXES",
+              "/NORESTART",
+              "/NOCLOSEAPPLICATIONS",
+              "/NORESTARTAPPLICATIONS",
+              "/LOG=$LogPath"
+            )
+            $proc = Start-Process -FilePath $ExePath -ArgumentList $innoArgs -PassThru
+            if (-not $proc.WaitForExit($TimeoutSeconds * 1000)) {
+              Write-Host "Timed out after ${TimeoutSeconds}s during: $Label"
+              Get-Process | Where-Object { $_.ProcessName -match "bakbak|setup|unins|_iu" } | Format-Table Id, ProcessName, StartTime -AutoSize
+              & taskkill /F /T /PID $proc.Id 2>$null | Out-Null
+              if (Test-Path $LogPath) {
+                Write-Host "--- $LogPath (tail) ---"
+                Get-Content -Tail 80 -Path $LogPath
+              }
+              throw "$Label timed out after ${TimeoutSeconds}s"
+            }
+            if ($proc.ExitCode -ne 0) {
+              if (Test-Path $LogPath) {
+                Write-Host "--- $LogPath (tail) ---"
+                Get-Content -Tail 80 -Path $LogPath
+              }
+              throw "$Label failed with exit code $($proc.ExitCode)"
+            }
+          }
+
+          Set-Content -Path $sentinel -Value "keep-me" -Encoding utf8
+
+          Invoke-InnoStep -Label "[1/5] Silent install" -ExePath $setup -LogPath (Join-Path $logDir "install.log")
+          $installedExe = Join-Path $installDir "bakbak.exe"
+          if (-not (Test-Path $installedExe)) {
+            throw "Silent install did not create $installedExe"
+          }
+          if (-not (Test-Path (Join-Path $installDir "LICENSE"))) {
+            throw "Missing LICENSE after install"
+          }
+          if (-not (Test-Path (Join-Path $installDir "THIRD_PARTY_NOTICES"))) {
+            throw "Missing THIRD_PARTY_NOTICES after install"
+          }
+
+          Write-Host "==> [2/5] Verify installed binary (--version and --self-test)"
+          .\packaging\windows\invoke_check.ps1 -ExePath $installedExe -Arguments "--version" -ExpectedText "bakbak $env:APP_VERSION" -TimeoutSeconds 60
+          .\packaging\windows\invoke_check.ps1 -ExePath $installedExe -Arguments "--self-test" -ExpectedText "self-test ok" -TimeoutSeconds 90
+
+          Stop-BakBakProcesses
+          Invoke-InnoStep -Label "[3/5] In-place upgrade" -ExePath $setup -LogPath (Join-Path $logDir "upgrade.log")
+          if (-not (Test-Path $sentinel)) {
+            throw "In-place upgrade deleted user config sentinel"
+          }
+
+          Stop-BakBakProcesses
+          $uninstaller = Join-Path $installDir "unins000.exe"
+          Invoke-InnoStep -Label "[4/5] Silent uninstall" -ExePath $uninstaller -LogPath (Join-Path $logDir "uninstall.log")
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((Test-Path $installedExe) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+          }
+          if (Test-Path $installedExe) {
+            throw "Silent uninstall left $installedExe behind"
+          }
+          if (-not (Test-Path $sentinel)) {
+            throw "Uninstall deleted user config sentinel"
+          }
+          Remove-Item -Force $sentinel
+          Write-Host "==> [5/5] Installer lifecycle checks passed"
+
+      - name: Upload Windows packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-packages
+          path: |
+            out/windows/SHA256SUMS
+            out/windows/*-setup.exe
+            out/windows/*-portable.zip
+          if-no-files-found: error
