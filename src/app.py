@@ -307,10 +307,13 @@ class LiveApp(QObject):
             rounded = max(1, round(elapsed_seconds))
             dialog = QMessageBox()
             dialog.setIcon(QMessageBox.Icon.Warning)
-            dialog.setWindowTitle("Discard recording?")
-            dialog.setText(f"Discard {rounded} seconds of recording?")
+            dialog.setWindowTitle("Discard recording")
+            dialog.setText(f"Discard {rounded}-second recording?")
+            dialog.setInformativeText(
+                "This recording will be lost and cannot be recovered."
+            )
             discard_btn = dialog.addButton(
-                "Discard", QMessageBox.ButtonRole.DestructiveRole
+                "Discard recording", QMessageBox.ButtonRole.DestructiveRole
             )
             keep_btn = dialog.addButton(
                 "Keep recording", QMessageBox.ButtonRole.RejectRole

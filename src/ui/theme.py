@@ -377,9 +377,178 @@ QLabel#SettingTitle {{
     color: {theme["text"]};
 }}
 
-QLabel#SettingHelper, QLabel#MutedNote {{
+QLabel#FieldLabel {{
     font-size: 13px;
+    font-weight: 500;
+    color: {theme["text"]};
+}}
+
+QLabel#SettingHelper {{
+    font-size: 13px;
+    font-weight: 400;
     color: {theme["muted"]};
+}}
+
+QLabel#MutedNote {{
+    font-size: 12px;
+    font-weight: 400;
+    color: {theme["muted"]};
+}}
+
+QFrame#LabsCard {{
+    background-color: {theme["surface"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 14px;
+}}
+
+QFrame#LabsFeatureCard {{
+    background-color: {theme["surface"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 12px;
+}}
+
+QFrame#LabsFeatureCard[active="true"] {{
+    border: 1px solid {theme["accent"]};
+}}
+
+QLineEdit#LabsSearch {{
+    background-color: {theme["surface"]};
+    color: {theme["text"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 9px;
+    padding: 5px 12px;
+    min-height: 22px;
+    font-size: 13px;
+}}
+
+QLineEdit#LabsSearch:hover {{
+    border: 1px solid {theme["muted"]};
+}}
+
+QLineEdit#LabsSearch:focus {{
+    border: 2px solid {theme["accent"]};
+    padding: 4px 11px;
+    outline: none;
+}}
+
+QPushButton#LabsChip {{
+    background-color: {theme["surface2"]};
+    color: {theme["muted"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 14px;
+    padding: 4px 12px;
+    font-size: 12.5px;
+    font-weight: 500;
+}}
+
+QPushButton#LabsChip:hover {{
+    color: {theme["text"]};
+    border: 1px solid {theme["muted"]};
+}}
+
+QPushButton#LabsChip:checked {{
+    background-color: {theme["text"]};
+    color: {theme["bg"]};
+    border: 1px solid {theme["text"]};
+    font-weight: 600;
+}}
+
+QPushButton#LabsChip:focus {{
+    border: 2px solid {theme["accent"]};
+    outline: none;
+}}
+
+QPushButton#LabsSectionToggle {{
+    background-color: transparent;
+    color: {theme["text"]};
+    border: none;
+    padding: 2px 4px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+}}
+
+QPushButton#LabsSectionToggle:hover {{
+    color: {theme["accent"]};
+}}
+
+QLabel#LabsCardTitle {{
+    font-size: 14px;
+    font-weight: 600;
+    color: {theme["text"]};
+}}
+
+QLabel#LabsCardDesc {{
+    font-size: 12.5px;
+    font-weight: 400;
+    color: {theme["muted"]};
+}}
+
+QLabel#LabsEmptyState {{
+    font-size: 13px;
+    font-weight: 400;
+    color: {theme["muted"]};
+    padding: 28px 16px;
+}}
+
+QLineEdit#LabsInput, QComboBox#LabsSelect {{
+    background-color: {theme["surface"]};
+    color: {theme["text"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 9px;
+    padding: 6px 12px;
+    min-height: 22px;
+    font-size: 13px;
+    font-weight: 400;
+    selection-background-color: {theme["accent_fill"]};
+    selection-color: {theme["on_accent"]};
+}}
+
+QLineEdit#LabsInput:hover, QComboBox#LabsSelect:hover {{
+    border: 1px solid {theme["muted"]};
+}}
+
+QLineEdit#LabsInput:focus, QComboBox#LabsSelect:focus {{
+    border: 2px solid {theme["accent"]};
+    padding: 5px 11px;
+    outline: none;
+}}
+
+QFrame#LabsSegmentTrack {{
+    background-color: {theme["surface2"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 9px;
+}}
+
+QPushButton#LabsSegmentOption {{
+    background-color: transparent;
+    color: {theme["muted"]};
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 4px 12px;
+    min-height: 20px;
+    font-size: 12.5px;
+    font-weight: 500;
+}}
+
+QPushButton#LabsSegmentOption:hover {{
+    color: {theme["text"]};
+}}
+
+QPushButton#LabsSegmentOption:checked {{
+    background-color: {theme["surface"]};
+    color: {theme["text"]};
+    border: 1px solid {theme["line"]};
+    font-weight: 600;
+}}
+
+QPushButton#LabsSegmentOption:pressed {{
+    background-color: {theme["bg"]};
+}}
+
+QPushButton#LabsSegmentOption:focus {{
+    border: 2px solid {theme["accent"]};
+    outline: none;
 }}
 
 QLabel#EnvBadge, QLabel#StatusPill {{
