@@ -8,7 +8,7 @@ if os.environ.get("WAYLAND_DISPLAY") and os.environ.get("DISPLAY"):
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from audio.recorder import Recorder
 from constants.settings import settings
@@ -45,6 +45,8 @@ class LiveApp(QObject):
         self._stopping_session = False
         self._retired_threads: list[HotkeyListener] = []
         self._hands_free_started_at: float | None = None
+        self._session_started_at: float | None = None
+        self._confirming_cancel = False
         self._pressed_at: float | None = None
         self._last_esc_at: float | None = None
         self._stop_timer = QTimer(self)
@@ -162,7 +164,8 @@ class LiveApp(QObject):
 
         self._hands_free = hands_free
         self._stopping_session = False
-        self._hands_free_started_at = time.monotonic() if hands_free else None
+        self._session_started_at = time.monotonic()
+        self._hands_free_started_at = self._session_started_at if hands_free else None
         self._last_esc_at = None
         if hands_free:
             self._bubble.show_hands_free(immediate=True)
@@ -291,13 +294,50 @@ class LiveApp(QObject):
         else:
             self._start_session(hands_free=True)
 
+    def _needs_cancel_confirm(self, now: float) -> bool:
+        if not settings.confirm_cancel_enabled or self._session_started_at is None:
+            return False
+        elapsed = now - self._session_started_at
+        return elapsed >= settings.confirm_cancel_seconds
+
+    def _confirm_discard_dialog(self, elapsed_seconds: float) -> bool:
+        # Guard against re-entrant Esc presses while the confirmation dialog is open.
+        self._confirming_cancel = True
+        try:
+            rounded = max(1, round(elapsed_seconds))
+            dialog = QMessageBox()
+            dialog.setIcon(QMessageBox.Icon.Warning)
+            dialog.setWindowTitle("Discard recording?")
+            dialog.setText(f"Discard {rounded} seconds of recording?")
+            discard_btn = dialog.addButton(
+                "Discard", QMessageBox.ButtonRole.DestructiveRole
+            )
+            keep_btn = dialog.addButton(
+                "Keep recording", QMessageBox.ButtonRole.RejectRole
+            )
+            dialog.setDefaultButton(keep_btn)
+            dialog.setEscapeButton(keep_btn)
+            dialog.exec()
+            return dialog.clickedButton() is discard_btn
+        finally:
+            self._confirming_cancel = False
+
     def _on_escape_pressed(self) -> None:
         if self._session is None or not self._session.isRunning():
             return
-        if settings.hands_free_cancel_mode == "single_esc":
-            self._cancel_hands_free()
+        if self._confirming_cancel:
             return
         now = time.monotonic()
+        needs_confirm = self._needs_cancel_confirm(now)
+        if needs_confirm and settings.confirm_cancel_ask == "dialog":
+            elapsed = now - (self._session_started_at or now)
+            if self._confirm_discard_dialog(elapsed):
+                self._cancel_hands_free()
+            return
+        # When confirming in the pill, require a double-Esc even in single_esc mode.
+        if not needs_confirm and settings.hands_free_cancel_mode == "single_esc":
+            self._cancel_hands_free()
+            return
         if (
             self._last_esc_at is not None
             and now - self._last_esc_at < ARMED_WINDOW_SECONDS
@@ -347,6 +387,8 @@ class LiveApp(QObject):
         self._hands_free = False
         self._stopping_session = False
         self._hands_free_started_at = None
+        self._session_started_at = None
+        self._confirming_cancel = False
         self._pressed_at = None
         self._last_esc_at = None
         self._session = None

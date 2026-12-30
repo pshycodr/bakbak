@@ -226,6 +226,44 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(reloaded.signature_text, "Dictated with BakBak")
             self.assertEqual(reloaded.signature_place, "same_line")
 
+    def test_confirm_cancel_sanitization_and_persistence(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "config.json"
+            defaults = Settings(config_path)
+            self.assertFalse(defaults.confirm_cancel_enabled)
+            self.assertEqual(defaults.confirm_cancel_seconds, 30)
+            self.assertEqual(defaults.confirm_cancel_ask, "pill")
+
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "labs": {
+                            "confirm_cancel_enabled": True,
+                            "confirm_cancel_seconds": 999,
+                            "confirm_cancel_ask": "toast",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = Settings(config_path)
+            self.assertTrue(loaded.confirm_cancel_enabled)
+            self.assertEqual(loaded.confirm_cancel_seconds, 30)
+            self.assertEqual(loaded.confirm_cancel_ask, "pill")
+
+            loaded.update(
+                labs={
+                    "confirm_cancel_enabled": True,
+                    "confirm_cancel_seconds": 300,
+                    "confirm_cancel_ask": "dialog",
+                }
+            )
+            reloaded = Settings(config_path)
+            self.assertEqual(reloaded.confirm_cancel_seconds, 300)
+            self.assertEqual(reloaded.confirm_cancel_ask, "dialog")
+
 
 if __name__ == "__main__":
     unittest.main()

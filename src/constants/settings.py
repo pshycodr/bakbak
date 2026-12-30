@@ -23,6 +23,8 @@ HANDS_FREE_CANCEL_MODES = ("double_esc", "single_esc")
 TRANSLITERATION_ENGINES = ("indic_onnx",)
 SIGNATURE_PLACE_OPTIONS = ("new_line", "same_line")
 DEFAULT_SIGNATURE_TEXT = "Transcribed from BakBak"
+CONFIRM_CANCEL_SECONDS_OPTIONS = (10, 30, 60, 300)
+CONFIRM_CANCEL_ASK_OPTIONS = ("pill", "dialog")
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
@@ -117,6 +119,9 @@ def _defaults() -> dict[str, Any]:
             "signature_enabled": False,
             "signature_text": DEFAULT_SIGNATURE_TEXT,
             "signature_place": "new_line",
+            "confirm_cancel_enabled": False,
+            "confirm_cancel_seconds": 30,
+            "confirm_cancel_ask": "pill",
         },
     }
 
@@ -309,6 +314,17 @@ def _sanitize(
             out["labs"]["signature_text"] = labs["signature_text"].strip()
         if labs.get("signature_place") in SIGNATURE_PLACE_OPTIONS:
             out["labs"]["signature_place"] = labs["signature_place"]
+        if isinstance(labs.get("confirm_cancel_enabled"), bool):
+            out["labs"]["confirm_cancel_enabled"] = labs["confirm_cancel_enabled"]
+        cancel_seconds = labs.get("confirm_cancel_seconds")
+        if (
+            isinstance(cancel_seconds, int)
+            and not isinstance(cancel_seconds, bool)
+            and cancel_seconds in CONFIRM_CANCEL_SECONDS_OPTIONS
+        ):
+            out["labs"]["confirm_cancel_seconds"] = cancel_seconds
+        if labs.get("confirm_cancel_ask") in CONFIRM_CANCEL_ASK_OPTIONS:
+            out["labs"]["confirm_cancel_ask"] = labs["confirm_cancel_ask"]
 
     return out
 
@@ -669,6 +685,18 @@ class Settings:
     @property
     def signature_place(self) -> str:
         return str(self._data["labs"]["signature_place"])
+
+    @property
+    def confirm_cancel_enabled(self) -> bool:
+        return bool(self._data["labs"]["confirm_cancel_enabled"])
+
+    @property
+    def confirm_cancel_seconds(self) -> int:
+        return int(self._data["labs"]["confirm_cancel_seconds"])
+
+    @property
+    def confirm_cancel_ask(self) -> str:
+        return str(self._data["labs"]["confirm_cancel_ask"])
 
 
 settings = Settings()

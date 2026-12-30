@@ -81,6 +81,12 @@ _ICONS = {
         '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>'
         '<path d="M13 20h7"/></svg>'
     ),
+    "shield": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
+        '<path d="M9 12l2 2 4-4"/></svg>'
+    ),
     "general": (
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'

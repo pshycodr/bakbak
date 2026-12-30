@@ -84,6 +84,7 @@ APP_MODULES = (
     "ui.general_page",
     "ui.labs",
     "ui.labs.collapsible",
+    "ui.labs.confirm_cancel_row",
     "ui.labs.custom_processor_row",
     "ui.labs.icon_tile",
     "ui.labs.page",
