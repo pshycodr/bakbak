@@ -22,6 +22,25 @@ class OnDemand:
         self._pin_count = 0
         self._stale = False
 
+    @property
+    def keep(self) -> bool:
+        return self._keep
+
+    @property
+    def is_loaded(self) -> bool:
+        return self._obj is not None
+
+    def set_keep(self, keep: bool) -> None:
+        """Toggle whether the loaded object stays in RAM after release.
+
+        When turned off while no caller holds a pin, unloads immediately so RAM
+        is reclaimed without waiting for the next run.
+        """
+        self._keep = keep
+        if not keep and self._pin_count == 0 and self._obj is not None:
+            self._unload_obj()
+            self._stale = False
+
     def mark_stale(self) -> None:
         self._stale = True
         if self._pin_count == 0 and self._obj is not None:

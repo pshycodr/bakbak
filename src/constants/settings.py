@@ -25,6 +25,8 @@ SIGNATURE_PLACE_OPTIONS = ("new_line", "same_line")
 DEFAULT_SIGNATURE_TEXT = "Transcribed from BakBak"
 CONFIRM_CANCEL_SECONDS_OPTIONS = (10, 30, 60, 300)
 CONFIRM_CANCEL_ASK_OPTIONS = ("pill", "dialog")
+KEEP_MODEL_SLOTS = ("cleaner", "detector", "english", "indian", "formatter")
+DEFAULT_KEEP_MODEL_SLOTS = ("english", "indian")
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
@@ -122,6 +124,8 @@ def _defaults() -> dict[str, Any]:
             "confirm_cancel_enabled": False,
             "confirm_cancel_seconds": 30,
             "confirm_cancel_ask": "pill",
+            "keep_models_enabled": False,
+            "keep_models_slots": list(DEFAULT_KEEP_MODEL_SLOTS),
         },
     }
 
@@ -325,6 +329,13 @@ def _sanitize(
             out["labs"]["confirm_cancel_seconds"] = cancel_seconds
         if labs.get("confirm_cancel_ask") in CONFIRM_CANCEL_ASK_OPTIONS:
             out["labs"]["confirm_cancel_ask"] = labs["confirm_cancel_ask"]
+        if isinstance(labs.get("keep_models_enabled"), bool):
+            out["labs"]["keep_models_enabled"] = labs["keep_models_enabled"]
+        raw_slots = labs.get("keep_models_slots")
+        if isinstance(raw_slots, (list, tuple)):
+            allowed = set(KEEP_MODEL_SLOTS)
+            cleaned = [s for s in raw_slots if isinstance(s, str) and s in allowed]
+            out["labs"]["keep_models_slots"] = list(dict.fromkeys(cleaned))
 
     return out
 
@@ -697,6 +708,14 @@ class Settings:
     @property
     def confirm_cancel_ask(self) -> str:
         return str(self._data["labs"]["confirm_cancel_ask"])
+
+    @property
+    def keep_models_enabled(self) -> bool:
+        return bool(self._data["labs"]["keep_models_enabled"])
+
+    @property
+    def keep_models_slots(self) -> tuple[str, ...]:
+        return tuple(self._data["labs"]["keep_models_slots"])
 
 
 settings = Settings()

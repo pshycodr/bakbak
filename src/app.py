@@ -130,6 +130,19 @@ class LiveApp(QObject):
             self._pipeline.mark_whisper_stale()
         if "models.dir" in changed:
             self._pipeline.mark_all_stale()
+        if any(
+            key.startswith(
+                (
+                    "labs.keep_models_",
+                    "roles.",
+                    "engines.",
+                    "pipeline.",
+                )
+            )
+            or key in ("whisper_model", "enable_formatter")
+            for key in changed
+        ):
+            self._pipeline.sync_keep_models()
         if "ui.theme" in changed:
             self._bubble.refresh_theme()
             if self._settings_window is not None:

@@ -264,6 +264,44 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(reloaded.confirm_cancel_seconds, 300)
             self.assertEqual(reloaded.confirm_cancel_ask, "dialog")
 
+    def test_keep_models_sanitization_and_persistence(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "config.json"
+            defaults = Settings(config_path)
+            self.assertFalse(defaults.keep_models_enabled)
+            self.assertEqual(defaults.keep_models_slots, ("english", "indian"))
+
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "labs": {
+                            "keep_models_enabled": True,
+                            "keep_models_slots": [
+                                "detector",
+                                "invalid",
+                                "english",
+                                "detector",
+                            ],
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = Settings(config_path)
+            self.assertTrue(loaded.keep_models_enabled)
+            self.assertEqual(loaded.keep_models_slots, ("detector", "english"))
+
+            loaded.update(
+                labs={
+                    "keep_models_enabled": True,
+                    "keep_models_slots": [],
+                }
+            )
+            reloaded = Settings(config_path)
+            self.assertEqual(reloaded.keep_models_slots, ())
+
 
 if __name__ == "__main__":
     unittest.main()

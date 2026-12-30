@@ -9,6 +9,7 @@ from constants.config import (
     WISPER_MODEL_DETECTION,
 )
 from constants.settings import settings
+from core.keep_models import active_pipeline_slots, effective_kept_slots
 from core.signature import append_signature
 from models.catalog import (
     ModelNotInstalledError,
@@ -38,6 +39,7 @@ class Pipeline:
         self.detector = detector
         self.transcriber = transcriber
         self.formatter = formatter
+        self._syncing_keep = False
 
     def run(
         self,
@@ -112,6 +114,44 @@ class Pipeline:
         ):
             if hasattr(handle, "mark_stale"):
                 handle.mark_stale()
+
+    def sync_keep_models(self) -> None:
+        """Apply Labs keep-loaded flags to active pipeline model handles.
+
+        Resolves logical slots (``english``, ``indian``) dynamically through the
+        transcriber so switching a role from Whisper to another model immediately
+        unpins the old handle and pins the newly assigned model instead.
+        """
+        if self._syncing_keep:
+            return
+        self._syncing_keep = True
+        try:
+            snapshot = settings.snapshot()
+            active = active_pipeline_slots(snapshot)
+            kept = effective_kept_slots(
+                enabled=settings.keep_models_enabled,
+                selected_slots=settings.keep_models_slots,
+                active_slots=active,
+            )
+
+            self._set_handle_keep(self.cleaner, "cleaner" in kept)
+            self._set_handle_keep(self.detector, "detector" in kept)
+            self._set_handle_keep(self.formatter, "formatter" in kept)
+
+            kept_transcribers: set[int] = set()
+            if "english" in kept:
+                kept_transcribers.add(id(self.transcriber.engine_for("en")))
+            if "indian" in kept:
+                kept_transcribers.add(id(self.transcriber.engine_for("hi")))
+            for handle in self._transcriber_handles():
+                self._set_handle_keep(handle, id(handle) in kept_transcribers)
+        finally:
+            self._syncing_keep = False
+
+    @staticmethod
+    def _set_handle_keep(handle: Any, keep: bool) -> None:
+        if hasattr(handle, "set_keep"):
+            handle.set_keep(keep)
 
     def _transcriber_handles(self) -> list[Any]:
         if hasattr(self.transcriber, "all_handles"):
@@ -259,9 +299,12 @@ def build_pipeline() -> Pipeline:
         if handle is None:
             handle = OnDemand(entry.id, lambda e=entry: _load_entry(e))
             handles[entry.id] = handle
+            # Sync keep state immediately so a newly selected role stays loaded
+            # on its very first run after switching models in Settings.
+            pipeline.sync_keep_models()
         return handle
 
-    return Pipeline(
+    pipeline = Pipeline(
         OnDemand("clear", _load_clear),
         OnDemand("detector", _load_detector),
         Transcriber(
@@ -272,3 +315,5 @@ def build_pipeline() -> Pipeline:
         ),
         OnDemand(FORMATTER_MODEL, _load_formatter),
     )
+    pipeline.sync_keep_models()
+    return pipeline

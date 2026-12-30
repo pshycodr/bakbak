@@ -209,17 +209,12 @@ class ConfirmCancelBehaviorTests(unittest.TestCase):
         self.assertTrue(page.confirm_cancel_row.details.is_expanded())
 
         page.write_to_draft(draft)
-        self.assertEqual(
-            draft["labs"],
-            {
-                "signature_enabled": True,
-                "signature_text": "— BakBak",
-                "signature_place": "same_line",
-                "confirm_cancel_enabled": True,
-                "confirm_cancel_seconds": 60,
-                "confirm_cancel_ask": "dialog",
-            },
-        )
+        self.assertEqual(draft["labs"]["signature_enabled"], True)
+        self.assertEqual(draft["labs"]["signature_text"], "— BakBak")
+        self.assertEqual(draft["labs"]["signature_place"], "same_line")
+        self.assertEqual(draft["labs"]["confirm_cancel_enabled"], True)
+        self.assertEqual(draft["labs"]["confirm_cancel_seconds"], 60)
+        self.assertEqual(draft["labs"]["confirm_cancel_ask"], "dialog")
 
 
 if __name__ == "__main__":
