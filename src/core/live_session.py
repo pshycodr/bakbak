@@ -21,7 +21,9 @@ from constants.settings import settings
 from core.pipeline import Pipeline, should_format_english
 from models.catalog import ModelNotInstalledError
 from models.lazy import release_memory
+from models.transliterator import transliterate_text
 from system import output
+from system.post_process import run_post_process
 
 LOGGER = logging.getLogger(__name__)
 
@@ -298,6 +300,18 @@ class LiveSession(QThread):
             else:
                 final_text = full_transcript
 
+            if self._cancelled:
+                return
+            if final_text and settings.transliteration_enabled and language != "en":
+                final_text = transliterate_text(final_text, language)
+            if self._cancelled:
+                return
+            if final_text and settings.post_process_enabled:
+                final_text = run_post_process(
+                    final_text,
+                    language=language,
+                    is_cancelled=lambda: self._cancelled,
+                )
             if self._cancelled:
                 return
             copied = output.deliver(final_text) if final_text else False

@@ -14,6 +14,8 @@ from models.catalog import (
     get_model_specs,
     resolve_model_dir,
 )
+from models.transliterator import transliterate_text
+from system.post_process import run_post_process
 
 _ENGLISH_ONLY_PATTERN = re.compile(r"^[A-Za-z0-9\s.,!?'\"():;\-]+$")
 
@@ -83,7 +85,11 @@ class Pipeline:
             if on_stage is not None:
                 on_stage("formatting")
             text = self.formatter.format(text)
-        return Result(language or "auto", text)
+        resolved_language = language or "auto"
+        if settings.transliteration_enabled and resolved_language != "en":
+            text = transliterate_text(text, resolved_language)
+        text = run_post_process(text, language=resolved_language)
+        return Result(resolved_language, text)
 
     def mark_cleaner_stale(self) -> None:
         if hasattr(self.cleaner, "mark_stale"):
