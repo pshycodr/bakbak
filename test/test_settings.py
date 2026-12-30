@@ -155,6 +155,38 @@ class SettingsTests(unittest.TestCase):
             self.assertTrue(s.cleaner_enabled)
             self.assertFalse(s.formatter_enabled)
             self.assertEqual(s.theme, "system")
+            self.assertFalse(s.post_process_enabled)
+            self.assertEqual(s.post_process_command, "")
+            self.assertEqual(s.post_process_timeout_ms, 3000)
+            self.assertTrue(s.post_process_fallback_on_empty)
+
+    def test_post_process_sanitization_and_persistence(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "config.json"
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "post_process": {
+                            "enabled": True,
+                            "command": "  /usr/bin/cat  ",
+                            "timeout_ms": 50,
+                            "fallback_on_empty": False,
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = Settings(config_path)
+            self.assertTrue(loaded.post_process_enabled)
+            self.assertEqual(loaded.post_process_command, "/usr/bin/cat")
+            self.assertEqual(loaded.post_process_timeout_ms, 3000)
+            self.assertFalse(loaded.post_process_fallback_on_empty)
+
+            loaded.update(post_process={"timeout_ms": 5000})
+            reloaded = Settings(config_path)
+            self.assertEqual(reloaded.post_process_timeout_ms, 5000)
 
 
 if __name__ == "__main__":

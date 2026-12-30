@@ -266,6 +266,37 @@ class SpeechGateTests(unittest.TestCase):
         self.assertEqual(results, [])
         self.assertEqual(locked, [])
 
+    def test_cancel_during_post_process_skips_deliver_and_finished(self) -> None:
+        from unittest.mock import PropertyMock
+
+        from constants.settings import settings
+
+        recorder = ScriptedRecorder([_speech(2.0)])
+        pipeline = FakePipeline({"en": 0.9, "hi": 0.1})
+        session = self._make_session(pipeline, recorder)
+        results: list[tuple[str, str, bool]] = []
+        session.finished_result.connect(lambda l, t, c: results.append((l, t, c)))
+        session.request_stop()
+
+        def cancel_hook(text: str, **_kwargs: object) -> str:
+            session.cancel()
+            return f"post:{text}"
+
+        with (
+            patch.object(
+                type(settings),
+                "post_process_enabled",
+                new_callable=PropertyMock,
+                return_value=True,
+            ),
+            patch("core.live_session.run_post_process", side_effect=cancel_hook),
+            patch("core.live_session.output.deliver", return_value=True) as deliver,
+        ):
+            session.run()
+
+        deliver.assert_not_called()
+        self.assertEqual(results, [])
+
     def test_unexpected_error_stops_recorder_and_emits_failed(self) -> None:
         recorder = ScriptedRecorder([_speech(2.0)])
         pipeline = FakePipeline({"en": 0.9, "hi": 0.1})

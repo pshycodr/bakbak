@@ -261,3 +261,38 @@ class RolesAndRoutingTests(unittest.TestCase):
             formatter_enabled=True,
         )
         self.assertIn("S1-mini", lines[0])
+
+    def test_pipeline_runs_post_process_after_formatter_for_any_language(self) -> None:
+        import sys
+
+        command = (
+            f"{sys.executable} -c "
+            '"import os, sys; '
+            "sys.stdout.write(os.environ['BAKBAK_LANGUAGE'] + '|' + sys.stdin.read())\""
+        )
+        formatter = _FakeFormatter()
+        pipe = Pipeline(
+            _FakeCleaner(), None, _FakeTranscriber("hello world"), formatter
+        )
+        with patch.object(settings, "save"):
+            snapshot = settings.snapshot()
+            try:
+                settings.update(
+                    engines={
+                        "whisper_enabled": True,
+                        "hima_enabled": True,
+                        "english_engine": "whisper",
+                    },
+                    pipeline={"cleaner_enabled": False, "formatter_enabled": True},
+                    post_process={
+                        "enabled": True,
+                        "command": command,
+                        "timeout_ms": 2000,
+                    },
+                )
+                english_result = pipe.run("dummy.wav", language="en")
+                bengali_result = pipe.run("dummy.wav", language="bn")
+                self.assertEqual(english_result.text, "en|formatted:hello world")
+                self.assertEqual(bengali_result.text, "bn|hello world")
+            finally:
+                settings.apply_snapshot(snapshot)
