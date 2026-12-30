@@ -5,11 +5,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths
 
+from system.autostart_win32 import sync_autostart_win32
 from system.paths import is_frozen
 
 
 def is_supported() -> bool:
-    return sys.platform.startswith("linux")
+    return sys.platform.startswith("linux") or sys.platform == "win32"
 
 
 def _desktop_path() -> Path:
@@ -35,6 +36,9 @@ def _exec_line() -> str:
 
 def sync_autostart(enabled: bool) -> None:
     if not is_supported():
+        return
+    if sys.platform == "win32":
+        sync_autostart_win32(_exec_line(), is_enabled=enabled)
         return
     path = _desktop_path()
     if not enabled:

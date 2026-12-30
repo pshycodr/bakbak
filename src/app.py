@@ -16,6 +16,7 @@ from core.live_session import LiveSession
 from core.pipeline import Pipeline, build_pipeline
 from system import autostart
 from system.hotkey import HotkeyListener
+from system.hotkey_win32 import WindowsHotkeyListener
 from system.single_instance import SingleInstanceServer, notify_running
 from ui.overlay import Bubble
 from ui.pill.handsfree.constants import ARMED_WINDOW_SECONDS
@@ -43,7 +44,7 @@ class LiveApp(QObject):
         self._settings_window: SettingsWindow | None = None
         self._hands_free = False
         self._stopping_session = False
-        self._retired_threads: list[HotkeyListener] = []
+        self._retired_threads: list[HotkeyListener | WindowsHotkeyListener] = []
         self._hands_free_started_at: float | None = None
         self._session_started_at: float | None = None
         self._confirming_cancel = False
@@ -59,8 +60,10 @@ class LiveApp(QObject):
         self.level_received.connect(self._bubble.push_level)
         settings.subscribe(self._on_settings_changed)
 
-    def _make_listener(self) -> HotkeyListener:
-        listener = HotkeyListener()
+    def _make_listener(self) -> HotkeyListener | WindowsHotkeyListener:
+        listener: HotkeyListener | WindowsHotkeyListener = (
+            WindowsHotkeyListener() if sys.platform == "win32" else HotkeyListener()
+        )
         listener.pressed.connect(self._on_press)
         listener.released_with_mods.connect(self._on_release)
         listener.hands_free_toggled.connect(self._on_hands_free_hotkey)
@@ -74,7 +77,7 @@ class LiveApp(QObject):
         autostart.sync_autostart(settings.start_at_login)
         self._listener.start()
 
-    def _retire_thread(self, thread: HotkeyListener) -> None:
+    def _retire_thread(self, thread: HotkeyListener | WindowsHotkeyListener) -> None:
         if not thread.isRunning():
             return
         self._retired_threads.append(thread)

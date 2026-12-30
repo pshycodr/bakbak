@@ -1,9 +1,11 @@
 import os
 import shutil
 import subprocess
+import sys
 import time
 
 from constants.settings import settings
+from system.output_win32 import copy_to_clipboard_win32, paste_win32
 
 _KEYCODES = {
     "ctrl": 29,
@@ -45,6 +47,8 @@ def _run(cmd: list[str], text: str | None = None) -> bool:
 
 
 def copy_to_clipboard(text: str) -> bool:
+    if sys.platform == "win32":
+        return copy_to_clipboard_win32(text)
     commands: list[list[str]] = []
     if _is_wayland():
         commands.append(["wl-copy"])
@@ -82,6 +86,8 @@ def _paste_commands() -> list[list[str]]:
 
 def paste() -> bool:
     time.sleep(0.12)
+    if sys.platform == "win32":
+        return paste_win32(list(settings.paste_modifiers))
     return any(_run(cmd) for cmd in _paste_commands())
 
 

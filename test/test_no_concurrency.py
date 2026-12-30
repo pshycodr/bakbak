@@ -6,6 +6,7 @@ _ALLOW_LIST = {
     "src/audio/recorder.py",
     "src/core/live_session.py",
     "src/system/hotkey.py",
+    "src/system/hotkey_win32.py",
 }
 
 _BANNED_NAMES = {"QThread", "threading", "multiprocessing"}

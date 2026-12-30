@@ -19,6 +19,7 @@ from constants.settings import (
     STYLING_OPTIONS,
     settings,
 )
+from system import autostart
 from system.portaudio import sd
 from ui.widgets import (
     SegmentedControl,
@@ -222,7 +223,7 @@ class GeneralPage(QWidget):
             "Launch BakBak automatically when you sign in.",
             self.start_login_toggle,
         )
-        if sys.platform.startswith("linux"):
+        if autostart.is_supported():
             input_card.add_row(self.start_login_row)
         root.addWidget(input_card)
 

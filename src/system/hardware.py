@@ -1,13 +1,22 @@
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from schemas.hardware import HardwareInfo
 from schemas.models import RegistryEntry
+from system.hardware_win32 import (
+    read_cpu_info_win32,
+    read_memory_mb_win32,
+    read_nvidia_gpu_win32,
+)
 
 
 def _read_cpu_info() -> tuple[str, int, int]:
+    if sys.platform == "win32":
+        cpu = read_cpu_info_win32()
+        return cpu.model, cpu.physical_cores, cpu.logical_cores
     logical = os.cpu_count() or 1
     model = "Unknown CPU"
     physical_ids: set[tuple[str, str]] = set()
@@ -35,6 +44,8 @@ def _read_cpu_info() -> tuple[str, int, int]:
 
 
 def _read_mem_mb() -> tuple[int, int]:
+    if sys.platform == "win32":
+        return read_memory_mb_win32()
     total_kb = 0
     avail_kb = 0
     meminfo = Path("/proc/meminfo")
@@ -50,6 +61,8 @@ def _read_mem_mb() -> tuple[int, int]:
 
 
 def _read_nvidia_gpu() -> tuple[bool, str]:
+    if sys.platform == "win32":
+        return read_nvidia_gpu_win32()
     if not Path("/dev/nvidia0").exists():
         return False, ""
     exe = shutil.which("nvidia-smi")
