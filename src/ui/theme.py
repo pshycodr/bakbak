@@ -87,6 +87,11 @@ _ICONS = {
         '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'
         '<path d="M9 12l2 2 4-4"/></svg>'
     ),
+    "bolt": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>'
+    ),
     "general": (
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
@@ -489,6 +494,36 @@ QLabel#LabsEmptyState {{
     font-weight: 400;
     color: {theme["muted"]};
     padding: 28px 16px;
+}}
+
+QPushButton#LabsLinkButton {{
+    background-color: transparent;
+    color: {theme["accent"]};
+    border: none;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}}
+
+QPushButton#LabsLinkButton:hover {{
+    background-color: {theme["surface2"]};
+}}
+
+QPushButton#LabsLinkButton:focus {{
+    border: 1px solid {theme["accent"]};
+    outline: none;
+}}
+
+QCheckBox#LabsCheckbox {{
+    spacing: 8px;
+    color: {theme["text"]};
+    font-size: 13px;
+    font-weight: 500;
+}}
+
+QCheckBox#LabsCheckbox:disabled {{
+    color: {theme["muted"]};
 }}
 
 QLineEdit#LabsInput, QComboBox#LabsSelect {{

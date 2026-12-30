@@ -16,17 +16,25 @@ from PySide6.QtWidgets import (
 
 from ui.labs.confirm_cancel_row import ConfirmCancelRow
 from ui.labs.custom_processor_row import CustomProcessorRow
+from ui.labs.keep_models_row import KeepModelsRow
 from ui.labs.segmented_control import SegmentedControl
 from ui.labs.signature_row import SignatureRow
 from ui.labs.transliteration_row import TransliterationRow
 from ui.theme import get_theme
 
-LabsCard = TransliterationRow | SignatureRow | CustomProcessorRow | ConfirmCancelRow
+LabsCard = (
+    TransliterationRow
+    | SignatureRow
+    | CustomProcessorRow
+    | ConfirmCancelRow
+    | KeepModelsRow
+)
 
 _CATEGORIES: tuple[tuple[str, str], ...] = (
     ("all", "All"),
     ("text_output", "Text output"),
     ("recording", "Recording"),
+    ("models", "Models"),
 )
 
 
@@ -47,7 +55,11 @@ class LabsPage(QWidget):
         super().__init__(parent)
         self._theme: dict[str, str] = get_theme()
         self._active_category = "all"
-        self._section_open: dict[str, bool] = {"text_output": True, "recording": True}
+        self._section_open: dict[str, bool] = {
+            "text_output": True,
+            "recording": True,
+            "models": True,
+        }
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 28)
@@ -57,12 +69,14 @@ class LabsPage(QWidget):
         self.signature_row = SignatureRow(self)
         self.custom_processor_row = CustomProcessorRow(self)
         self.confirm_cancel_row = ConfirmCancelRow(self)
+        self.keep_models_row = KeepModelsRow(self)
 
         self._all_cards = (
             self.transliteration_row,
             self.signature_row,
             self.custom_processor_row,
             self.confirm_cancel_row,
+            self.keep_models_row,
         )
         self._sections: dict[str, tuple[str, list[LabsCard]]] = {
             "text_output": (
@@ -74,6 +88,7 @@ class LabsPage(QWidget):
                 ],
             ),
             "recording": ("Recording", [self.confirm_cancel_row]),
+            "models": ("Models", [self.keep_models_row]),
         }
 
         # Top toolbar: title + live search + Discover / Turned on switcher.
@@ -269,6 +284,9 @@ class LabsPage(QWidget):
         _apply_search_placeholder_color(self.search_input, theme)
         for card in self._all_cards:
             card.set_theme(theme)
+
+    def refresh_pipeline_context(self, draft: dict[str, Any]) -> None:
+        self.keep_models_row.refresh_pipeline_context(draft)
 
     def sync_from_draft(self, draft: dict[str, Any]) -> None:
         reduce_motion = bool(draft.get("ui", {}).get("reduce_motion", False))

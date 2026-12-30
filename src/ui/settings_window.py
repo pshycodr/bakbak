@@ -396,6 +396,8 @@ class SettingsWindow(QMainWindow):
         self._wizard.set_theme(theme)
 
     def _select_page(self, index: int) -> None:
+        if index == 4:
+            self.labs_page.refresh_pipeline_context(self._draft)
         self._pages.setCurrentIndex(index)
         theme = get_theme(self._theme_mode)
         for idx, (icon_name, btn) in enumerate(self._nav_buttons):
