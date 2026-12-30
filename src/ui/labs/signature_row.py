@@ -1,21 +1,23 @@
-"""Expandable Signature row inside the Labs Text output card."""
+"""Compact Signature feature card for the 2-column Labs grid."""
 
 from typing import Any
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
-    QButtonGroup,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from constants.settings import DEFAULT_SIGNATURE_TEXT
 from ui.labs.collapsible import CollapsibleSection
+from ui.labs.form_row import make_field_row
 from ui.labs.icon_tile import apply_icon_tile, make_icon_tile
+from ui.labs.segmented_control import SegmentedControl
 from ui.theme import get_theme
 from ui.widgets import ToggleSwitch
 
@@ -25,88 +27,81 @@ _PLACE_OPTIONS: tuple[tuple[str, str], ...] = (
 )
 
 
-class SignatureRow(QWidget):
-    """Expandable Signature row matching bakbak-labs.html under Text output."""
+def _apply_placeholder_color(widget: QLineEdit, theme: dict[str, str]) -> None:
+    palette = widget.palette()
+    placeholder = QColor(theme["muted"])
+    placeholder.setAlphaF(0.65)
+    palette.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
+    widget.setPalette(palette)
+
+
+class SignatureRow(QFrame):
+    """Expandable Signature feature card under Text output."""
 
     draft_changed = Signal()
+    category = "text_output"
+    search_title = "Signature"
+    search_desc = "Append custom text to the end of each transcript"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("LabsFeatureCard")
+        self.setProperty("active", False)
         self._syncing = False
         self._theme: dict[str, str] = get_theme()
-        self._place = "new_line"
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
         header = QHBoxLayout()
-        header.setContentsMargins(16, 12, 16, 12)
-        header.setSpacing(14)
+        header.setContentsMargins(14, 14, 14, 14)
+        header.setSpacing(12)
 
         self._icon = make_icon_tile("pen", self._theme, is_active=False)
-        header.addWidget(self._icon)
+        self._icon.setFixedSize(32, 32)
+        header.addWidget(self._icon, 0, Qt.AlignmentFlag.AlignTop)
 
         text_col = QVBoxLayout()
-        text_col.setSpacing(1)
-        title = QLabel("Signature")
-        title.setObjectName("SettingTitle")
-        desc = QLabel("Add a line at the end of your text")
-        desc.setObjectName("SettingHelper")
+        text_col.setSpacing(2)
+        title = QLabel(self.search_title)
+        title.setObjectName("LabsCardTitle")
+        desc = QLabel(self.search_desc)
+        desc.setObjectName("LabsCardDesc")
+        desc.setWordWrap(True)
         text_col.addWidget(title)
         text_col.addWidget(desc)
         header.addLayout(text_col, 1)
 
         self.toggle = ToggleSwitch()
-        self.toggle.setAccessibleName("Enable Signature")
-        header.addWidget(self.toggle)
+        self.toggle.setAccessibleName("Enable signature")
+        header.addWidget(self.toggle, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         self.details = CollapsibleSection(self)
         inner = QVBoxLayout(self.details.content_widget())
-        inner.setContentsMargins(64, 2, 16, 16)
-        inner.setSpacing(10)
+        inner.setContentsMargins(58, 0, 14, 14)
+        inner.setSpacing(8)
 
-        text_line = QHBoxLayout()
-        text_line.setSpacing(12)
-        text_label = QLabel("Signature text")
-        text_label.setObjectName("SettingHelper")
         self.text_input = QLineEdit()
+        self.text_input.setObjectName("LabsInput")
         self.text_input.setText(DEFAULT_SIGNATURE_TEXT)
         self.text_input.setPlaceholderText(DEFAULT_SIGNATURE_TEXT)
         self.text_input.setAccessibleName("Signature text")
-        self.text_input.setMinimumWidth(280)
-        text_line.addWidget(text_label, 1)
-        text_line.addWidget(self.text_input)
-        inner.addLayout(text_line)
+        _apply_placeholder_color(self.text_input, self._theme)
+        inner.addLayout(make_field_row("Text", self.text_input, label_width=64))
 
-        place_line = QHBoxLayout()
-        place_line.setSpacing(12)
-        place_label = QLabel("Place on")
-        place_label.setObjectName("SettingHelper")
-        place_line.addWidget(place_label, 1)
-
-        self._place_group = QButtonGroup(self)
-        self._place_group.setExclusive(True)
-        self._place_buttons: dict[str, QPushButton] = {}
-        seg_row = QHBoxLayout()
-        seg_row.setContentsMargins(0, 0, 0, 0)
-        seg_row.setSpacing(6)
-        for value, label in _PLACE_OPTIONS:
-            button = QPushButton(label)
-            button.setObjectName("SegmentButton")
-            button.setCheckable(True)
-            button.setAccessibleName(f"Place signature on {label.lower()}")
-            button.clicked.connect(lambda _checked, v=value: self._on_place_selected(v))
-            self._place_group.addButton(button)
-            self._place_buttons[value] = button
-            seg_row.addWidget(button)
-        place_line.addLayout(seg_row)
-        inner.addLayout(place_line)
-
-        self.hint_label = QLabel(
-            "Enter signature text. Until then nothing is added to your transcript."
+        self.place_control = SegmentedControl(
+            _PLACE_OPTIONS,
+            "new_line",
+            accessible_prefix="Place signature on",
+            parent=self,
         )
+        # Keep button dict alias for tests and direct access.
+        self._place_buttons = self.place_control.buttons
+        inner.addLayout(make_field_row("Place on", self.place_control, label_width=64))
+
+        self.hint_label = QLabel("Add text above to start appending it.")
         self.hint_label.setObjectName("MutedNote")
         self.hint_label.setWordWrap(True)
         inner.addWidget(self.hint_label)
@@ -115,15 +110,14 @@ class SignatureRow(QWidget):
 
         self.toggle.toggled.connect(self._on_changed)
         self.text_input.textChanged.connect(self._on_changed)
-        self._place_buttons[self._place].setChecked(True)
+        self.place_control.value_changed.connect(self._on_changed)
         self._refresh_visuals(animate=False)
 
-    def _on_place_selected(self, value: str) -> None:
-        if self._place == value:
-            return
-        self._place = value
-        if not self._syncing:
-            self.draft_changed.emit()
+    def matches_query(self, query: str) -> bool:
+        if not query:
+            return True
+        haystack = f"{self.search_title} {self.search_desc} signature footer".lower()
+        return query in haystack
 
     def _on_changed(self, *_args: object) -> None:
         self._refresh_visuals(animate=not self._syncing)
@@ -132,6 +126,9 @@ class SignatureRow(QWidget):
 
     def _refresh_visuals(self, *, animate: bool) -> None:
         is_enabled = self.toggle.isChecked()
+        self.setProperty("active", is_enabled)
+        self.style().unpolish(self)
+        self.style().polish(self)
         apply_icon_tile(self._icon, "pen", self._theme, is_active=is_enabled)
         self.hint_label.setVisible(is_enabled and not self.text_input.text().strip())
         self.details.set_expanded(is_open=is_enabled, animate=animate)
@@ -142,6 +139,7 @@ class SignatureRow(QWidget):
     def set_theme(self, theme: dict[str, str]) -> None:
         self._theme = theme
         self.toggle.set_theme(theme)
+        _apply_placeholder_color(self.text_input, theme)
         self._refresh_visuals(animate=False)
 
     def sync_from_draft(self, draft: dict[str, Any]) -> None:
@@ -153,8 +151,7 @@ class SignatureRow(QWidget):
             if self.text_input.text() != signature_text:
                 self.text_input.setText(signature_text)
             place = str(labs.get("signature_place", "new_line"))
-            self._place = place if place in self._place_buttons else "new_line"
-            self._place_buttons[self._place].setChecked(True)
+            self.place_control.set_value(place)
             self._refresh_visuals(animate=False)
         finally:
             self._syncing = False
@@ -164,4 +161,4 @@ class SignatureRow(QWidget):
         labs = draft.setdefault("labs", {})
         labs["signature_enabled"] = self.toggle.isChecked()
         labs["signature_text"] = self.text_input.text().strip()
-        labs["signature_place"] = self._place
+        labs["signature_place"] = self.place_control.value()

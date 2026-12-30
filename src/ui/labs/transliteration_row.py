@@ -1,9 +1,12 @@
+"""Compact Transliteration feature card for the 2-column Labs grid."""
+
 from typing import Any
 
-from PySide6.QtCore import QUrl, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -17,6 +20,7 @@ from models.transliterator import (
     is_indic_onnx_installed,
 )
 from ui.labs.collapsible import CollapsibleSection
+from ui.labs.form_row import make_field_label, make_field_row
 from ui.labs.icon_tile import apply_icon_tile, make_icon_tile
 from ui.theme import get_theme
 from ui.widgets import ToggleSwitch
@@ -24,13 +28,18 @@ from ui.widgets import ToggleSwitch
 _BEAM_OPTIONS = ("1", "2", "4", "8")
 
 
-class TransliterationRow(QWidget):
-    """Expandable Transliteration row inside the Labs Text output card."""
+class TransliterationRow(QFrame):
+    """Expandable Transliteration feature card under Text output."""
 
     draft_changed = Signal()
+    category = "text_output"
+    search_title = "Transliteration"
+    search_desc = "Convert Hindi, Tamil, Telugu, Malayalam, and Kannada to Latin script"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("LabsFeatureCard")
+        self.setProperty("active", False)
         self._syncing = False
         self._theme: dict[str, str] = get_theme()
         self._nam = QNetworkAccessManager(self)
@@ -42,63 +51,60 @@ class TransliterationRow(QWidget):
         layout.setSpacing(0)
 
         header = QHBoxLayout()
-        header.setContentsMargins(16, 12, 16, 12)
-        header.setSpacing(14)
+        header.setContentsMargins(14, 14, 14, 14)
+        header.setSpacing(12)
 
         self._icon = make_icon_tile("languages", self._theme, is_active=False)
-        header.addWidget(self._icon)
+        self._icon.setFixedSize(32, 32)
+        header.addWidget(self._icon, 0, Qt.AlignmentFlag.AlignTop)
 
         text_col = QVBoxLayout()
-        text_col.setSpacing(1)
-        title = QLabel("Transliteration")
-        title.setObjectName("SettingTitle")
-        desc = QLabel(
-            "Write Hindi, Tamil, Telugu, Malayalam, and Kannada in English letters"
-        )
-        desc.setObjectName("SettingHelper")
+        text_col.setSpacing(2)
+        title = QLabel(self.search_title)
+        title.setObjectName("LabsCardTitle")
+        desc = QLabel(self.search_desc)
+        desc.setObjectName("LabsCardDesc")
+        desc.setWordWrap(True)
         text_col.addWidget(title)
         text_col.addWidget(desc)
         header.addLayout(text_col, 1)
 
         self.toggle = ToggleSwitch()
         self.toggle.setAccessibleName("Enable Transliteration")
-        header.addWidget(self.toggle)
+        header.addWidget(self.toggle, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         self.details = CollapsibleSection(self)
         inner = QVBoxLayout(self.details.content_widget())
-        inner.setContentsMargins(64, 2, 16, 16)
-        inner.setSpacing(10)
+        inner.setContentsMargins(58, 0, 14, 14)
+        inner.setSpacing(8)
 
         model_line = QHBoxLayout()
-        model_line.setSpacing(12)
-        model_label = QLabel("Language model, 12.8 MB")
-        model_label.setObjectName("SettingHelper")
+        model_line.setContentsMargins(0, 0, 0, 0)
+        model_line.setSpacing(10)
+        model_line.addWidget(make_field_label("Model", width=84))
         self.download_btn = QPushButton("Download")
         self.download_btn.setObjectName("PrimaryButton")
         self.download_btn.clicked.connect(self._on_download)
         self.installed_label = QLabel("Installed")
         self._apply_installed_style()
-        model_line.addWidget(model_label, 1)
+        self.size_note = QLabel("12.8 MB")
+        self.size_note.setObjectName("MutedNote")
         model_line.addWidget(self.download_btn)
         model_line.addWidget(self.installed_label)
+        model_line.addWidget(self.size_note)
+        model_line.addStretch(1)
         inner.addLayout(model_line)
 
-        beam_line = QHBoxLayout()
-        beam_line.setSpacing(12)
-        beam_label = QLabel("Spellings to try")
-        beam_label.setObjectName("SettingHelper")
         self.beam_combo = QComboBox()
-        self.beam_combo.setAccessibleName("Spellings to try")
+        self.beam_combo.setObjectName("LabsSelect")
+        self.beam_combo.setAccessibleName("Alternatives tried")
+        self.beam_combo.setMinimumWidth(84)
         for option in _BEAM_OPTIONS:
             self.beam_combo.addItem(option, int(option))
-        beam_line.addWidget(beam_label, 1)
-        beam_line.addWidget(self.beam_combo)
-        inner.addLayout(beam_line)
+        inner.addLayout(make_field_row("Alternatives", self.beam_combo, label_width=84))
 
-        self.model_hint = QLabel(
-            "Download the model to start. Until then your text stays as it is."
-        )
+        self.model_hint = QLabel("Download the model to enable transliteration.")
         self.model_hint.setObjectName("MutedNote")
         self.model_hint.setWordWrap(True)
         inner.addWidget(self.model_hint)
@@ -108,6 +114,14 @@ class TransliterationRow(QWidget):
         self.toggle.toggled.connect(self._on_changed)
         self.beam_combo.currentIndexChanged.connect(self._on_changed)
         self._refresh_visuals(animate=False)
+
+    def matches_query(self, query: str) -> bool:
+        if not query:
+            return True
+        haystack = (
+            f"{self.search_title} {self.search_desc} romanize hinglish indic"
+        ).lower()
+        return query in haystack
 
     def _apply_installed_style(self) -> None:
         self.installed_label.setStyleSheet(
@@ -128,7 +142,7 @@ class TransliterationRow(QWidget):
             self._on_download_done(True, "")
             return
         self.download_btn.setEnabled(False)
-        self.download_btn.setText("Downloading...")
+        self.download_btn.setText("Downloading…")
         self._download_next()
 
     def _download_next(self) -> None:
@@ -186,10 +200,13 @@ class TransliterationRow(QWidget):
     def _refresh_visuals(self, *, animate: bool) -> None:
         is_enabled = self.toggle.isChecked()
         installed = is_indic_onnx_installed()
-
+        self.setProperty("active", is_enabled)
+        self.style().unpolish(self)
+        self.style().polish(self)
         apply_icon_tile(self._icon, "languages", self._theme, is_active=is_enabled)
         self.download_btn.setVisible(not installed)
         self.installed_label.setVisible(installed)
+        self.size_note.setVisible(not installed)
         self.model_hint.setVisible(not installed)
         self.details.set_expanded(is_open=is_enabled, animate=animate)
 

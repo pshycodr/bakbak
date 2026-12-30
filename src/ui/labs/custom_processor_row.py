@@ -1,8 +1,12 @@
+"""Compact Custom processor feature card for the 2-column Labs grid."""
+
 from typing import Any
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -11,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ui.labs.collapsible import CollapsibleSection
+from ui.labs.form_row import make_field_row
 from ui.labs.icon_tile import apply_icon_tile, make_icon_tile
 from ui.theme import get_theme
 from ui.widgets import ToggleSwitch
@@ -24,13 +29,26 @@ _TIMEOUT_OPTIONS: tuple[tuple[int, str], ...] = (
 )
 
 
-class CustomProcessorRow(QWidget):
-    """Expandable Custom processor row inside the Labs Text output card."""
+def _apply_placeholder_color(widget: QLineEdit, theme: dict[str, str]) -> None:
+    palette = widget.palette()
+    placeholder = QColor(theme["muted"])
+    placeholder.setAlphaF(0.65)
+    palette.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
+    widget.setPalette(palette)
+
+
+class CustomProcessorRow(QFrame):
+    """Expandable Custom processor feature card under Text output."""
 
     draft_changed = Signal()
+    category = "text_output"
+    search_title = "Custom processor"
+    search_desc = "Pipe each transcript through a local command"
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setObjectName("LabsFeatureCard")
+        self.setProperty("active", False)
         self._syncing = False
         self._theme: dict[str, str] = get_theme()
 
@@ -39,69 +57,58 @@ class CustomProcessorRow(QWidget):
         layout.setSpacing(0)
 
         header = QHBoxLayout()
-        header.setContentsMargins(16, 12, 16, 12)
-        header.setSpacing(14)
+        header.setContentsMargins(14, 14, 14, 14)
+        header.setSpacing(12)
 
         self._icon = make_icon_tile("term", self._theme, is_active=False)
-        header.addWidget(self._icon)
+        self._icon.setFixedSize(32, 32)
+        header.addWidget(self._icon, 0, Qt.AlignmentFlag.AlignTop)
 
         text_col = QVBoxLayout()
-        text_col.setSpacing(1)
-        title = QLabel("Custom processor")
-        title.setObjectName("SettingTitle")
-        desc = QLabel("Run your own script on the final text")
-        desc.setObjectName("SettingHelper")
+        text_col.setSpacing(2)
+        title = QLabel(self.search_title)
+        title.setObjectName("LabsCardTitle")
+        desc = QLabel(self.search_desc)
+        desc.setObjectName("LabsCardDesc")
+        desc.setWordWrap(True)
         text_col.addWidget(title)
         text_col.addWidget(desc)
         header.addLayout(text_col, 1)
 
         self.toggle = ToggleSwitch()
         self.toggle.setAccessibleName("Enable Custom processor")
-        header.addWidget(self.toggle)
+        header.addWidget(self.toggle, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         self.details = CollapsibleSection(self)
         inner = QVBoxLayout(self.details.content_widget())
-        inner.setContentsMargins(64, 2, 16, 16)
-        inner.setSpacing(10)
+        inner.setContentsMargins(58, 0, 14, 14)
+        inner.setSpacing(8)
 
-        cmd_line = QHBoxLayout()
-        cmd_line.setSpacing(12)
-        cmd_label = QLabel("Command")
-        cmd_label.setObjectName("SettingHelper")
         self.command_input = QLineEdit()
+        self.command_input.setObjectName("LabsInput")
         self.command_input.setPlaceholderText("python3 ~/fix.py")
         self.command_input.setAccessibleName("Custom processor command")
-        self.command_input.setMinimumWidth(280)
-        cmd_line.addWidget(cmd_label, 1)
-        cmd_line.addWidget(self.command_input)
-        inner.addLayout(cmd_line)
+        _apply_placeholder_color(self.command_input, self._theme)
+        inner.addLayout(make_field_row("Command", self.command_input, label_width=76))
 
-        timeout_line = QHBoxLayout()
-        timeout_line.setSpacing(12)
-        timeout_label = QLabel("Stop after")
-        timeout_label.setObjectName("SettingHelper")
         self.timeout_combo = QComboBox()
-        self.timeout_combo.setAccessibleName("Stop after")
+        self.timeout_combo.setObjectName("LabsSelect")
+        self.timeout_combo.setAccessibleName("Command timeout")
+        self.timeout_combo.setMinimumWidth(116)
         for milliseconds, label in _TIMEOUT_OPTIONS:
             self.timeout_combo.addItem(label, milliseconds)
-        timeout_line.addWidget(timeout_label, 1)
-        timeout_line.addWidget(self.timeout_combo)
-        inner.addLayout(timeout_line)
+        inner.addLayout(make_field_row("Timeout", self.timeout_combo, label_width=76))
 
-        empty_line = QHBoxLayout()
-        empty_line.setSpacing(12)
-        empty_label = QLabel("Keep my text if the output is empty")
-        empty_label.setObjectName("SettingHelper")
         self.fallback_toggle = ToggleSwitch()
-        self.fallback_toggle.setAccessibleName("Keep my text if the output is empty")
-        empty_line.addWidget(empty_label, 1)
-        empty_line.addWidget(self.fallback_toggle)
-        inner.addLayout(empty_line)
-
-        self.hint_label = QLabel(
-            "Enter a command. Until then your text stays unchanged."
+        self.fallback_toggle.setAccessibleName(
+            "Keep original transcript on empty output"
         )
+        inner.addLayout(
+            make_field_row("Keep if empty", self.fallback_toggle, label_width=92)
+        )
+
+        self.hint_label = QLabel("Add a command above to run it after transcription.")
         self.hint_label.setObjectName("MutedNote")
         self.hint_label.setWordWrap(True)
         inner.addWidget(self.hint_label)
@@ -114,6 +121,14 @@ class CustomProcessorRow(QWidget):
         self.fallback_toggle.toggled.connect(self._on_changed)
         self._refresh_visuals(animate=False)
 
+    def matches_query(self, query: str) -> bool:
+        if not query:
+            return True
+        haystack = (
+            f"{self.search_title} {self.search_desc} script hook post process"
+        ).lower()
+        return query in haystack
+
     def _on_changed(self, *_args: object) -> None:
         self._refresh_visuals(animate=not self._syncing)
         if not self._syncing:
@@ -121,6 +136,9 @@ class CustomProcessorRow(QWidget):
 
     def _refresh_visuals(self, *, animate: bool) -> None:
         is_enabled = self.toggle.isChecked()
+        self.setProperty("active", is_enabled)
+        self.style().unpolish(self)
+        self.style().polish(self)
         apply_icon_tile(self._icon, "term", self._theme, is_active=is_enabled)
         self.hint_label.setVisible(is_enabled and not self.command_input.text().strip())
         self.details.set_expanded(is_open=is_enabled, animate=animate)
@@ -132,6 +150,7 @@ class CustomProcessorRow(QWidget):
         self._theme = theme
         self.toggle.set_theme(theme)
         self.fallback_toggle.set_theme(theme)
+        _apply_placeholder_color(self.command_input, theme)
         self._refresh_visuals(animate=False)
 
     def sync_from_draft(self, draft: dict[str, Any]) -> None:
