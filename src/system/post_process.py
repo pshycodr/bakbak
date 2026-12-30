@@ -39,6 +39,43 @@ def _subprocess_env(language: str) -> dict[str, str]:
     return env
 
 
+def _strip_matching_quotes(token: str) -> str:
+    if len(token) >= 2 and token[0] == token[-1] and token[0] in ('"', "'"):
+        return token[1:-1]
+    return token
+
+
+def _split_command(command: str, *, is_windows: bool | None = None) -> list[str]:
+    use_windows = (os.name == "nt") if is_windows is None else is_windows
+    if use_windows:
+        parts = shlex.split(command, posix=False)
+        return [_strip_matching_quotes(part) for part in parts]
+    return shlex.split(command, posix=True)
+
+
+def _start_process(argv: list[str], env: dict[str, str]) -> subprocess.Popen[bytes]:
+    if os.name == "nt":
+        creationflags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(
+            subprocess, "CREATE_NO_WINDOW", 0
+        )
+        return subprocess.Popen(
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            creationflags=creationflags,
+        )
+    return subprocess.Popen(
+        argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=env,
+        start_new_session=True,
+    )
+
+
 def _terminate_process_group(process: subprocess.Popen[bytes]) -> None:
     if hasattr(os, "killpg"):
         try:
@@ -97,7 +134,7 @@ def run_post_process(
         return text
 
     try:
-        argv = shlex.split(active.command)
+        argv = _split_command(active.command)
     except ValueError as error:
         LOGGER.warning("Invalid post-processing command: %s", error)
         return text
@@ -105,14 +142,7 @@ def run_post_process(
         return text
 
     try:
-        process = subprocess.Popen(
-            argv,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=_subprocess_env(language),
-            start_new_session=True,
-        )
+        process = _start_process(argv, _subprocess_env(language))
     except OSError as error:
         LOGGER.warning("Failed to start post-processing command: %s", error)
         return text

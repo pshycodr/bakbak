@@ -5,7 +5,6 @@ import sys
 import uuid
 
 from PySide6.QtCore import SLOT, QEventLoop, QObject, QTimer, QUrl, Slot
-from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PySide6.QtWidgets import QFileDialog, QWidget
 
 _PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
@@ -52,6 +51,8 @@ def _pick_via_portal(
 ) -> tuple[bool, str | None]:
     if not sys.platform.startswith("linux"):
         return False, None
+    from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+
     bus = QDBusConnection.sessionBus()
     if not bus.isConnected():
         return False, None
@@ -112,6 +113,8 @@ def _pick_via_portal(
 
 
 def _pick_via_cli(title: str, start_dir: str) -> tuple[bool, str | None]:
+    if not sys.platform.startswith("linux"):
+        return False, None
     env = _clean_env()
     zenity = shutil.which("zenity")
     if zenity is not None:

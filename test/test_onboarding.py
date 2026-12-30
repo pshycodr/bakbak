@@ -201,11 +201,11 @@ class FolderPickerTests(unittest.TestCase):
         with (
             patch("ui.onboarding.utils.folder_picker.sys.platform", "linux"),
             patch(
-                "ui.onboarding.utils.folder_picker.QDBusConnection.sessionBus",
+                "PySide6.QtDBus.QDBusConnection.sessionBus",
                 return_value=fake_bus,
             ),
             patch(
-                "ui.onboarding.utils.folder_picker.QDBusInterface",
+                "PySide6.QtDBus.QDBusInterface",
                 return_value=fake_iface,
             ),
         ):
