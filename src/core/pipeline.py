@@ -9,6 +9,7 @@ from constants.config import (
     WISPER_MODEL_DETECTION,
 )
 from constants.settings import settings
+from core.signature import append_signature
 from models.catalog import (
     ModelNotInstalledError,
     get_model_specs,
@@ -89,6 +90,8 @@ class Pipeline:
         if settings.transliteration_enabled and resolved_language != "en":
             text = transliterate_text(text, resolved_language)
         text = run_post_process(text, language=resolved_language)
+        # Append signature last so custom processors and transliteration never alter it.
+        text = append_signature(text)
         return Result(resolved_language, text)
 
     def mark_cleaner_stale(self) -> None:

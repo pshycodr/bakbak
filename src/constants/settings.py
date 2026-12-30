@@ -21,6 +21,8 @@ ENGLISH_ENGINE_OPTIONS = ("whisper", "hima")
 HANDS_FREE_MODES = ("double_full", "double_last_key", "dedicated_hotkey", "off")
 HANDS_FREE_CANCEL_MODES = ("double_esc", "single_esc")
 TRANSLITERATION_ENGINES = ("indic_onnx",)
+SIGNATURE_PLACE_OPTIONS = ("new_line", "same_line")
+DEFAULT_SIGNATURE_TEXT = "Transcribed from BakBak"
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
@@ -110,6 +112,11 @@ def _defaults() -> dict[str, Any]:
             "enabled": False,
             "engine": "indic_onnx",
             "onnx_beam_size": 2,
+        },
+        "labs": {
+            "signature_enabled": False,
+            "signature_text": DEFAULT_SIGNATURE_TEXT,
+            "signature_place": "new_line",
         },
     }
 
@@ -293,6 +300,15 @@ def _sanitize(
             and 1 <= beam_size <= 8
         ):
             out["transliteration"]["onnx_beam_size"] = beam_size
+
+    labs = data.get("labs")
+    if isinstance(labs, dict):
+        if isinstance(labs.get("signature_enabled"), bool):
+            out["labs"]["signature_enabled"] = labs["signature_enabled"]
+        if isinstance(labs.get("signature_text"), str):
+            out["labs"]["signature_text"] = labs["signature_text"].strip()
+        if labs.get("signature_place") in SIGNATURE_PLACE_OPTIONS:
+            out["labs"]["signature_place"] = labs["signature_place"]
 
     return out
 
@@ -641,6 +657,18 @@ class Settings:
     @property
     def indic_onnx_beam_size(self) -> int:
         return int(self._data["transliteration"]["onnx_beam_size"])
+
+    @property
+    def signature_enabled(self) -> bool:
+        return bool(self._data["labs"]["signature_enabled"])
+
+    @property
+    def signature_text(self) -> str:
+        return str(self._data["labs"]["signature_text"])
+
+    @property
+    def signature_place(self) -> str:
+        return str(self._data["labs"]["signature_place"])
 
 
 settings = Settings()

@@ -188,6 +188,44 @@ class SettingsTests(unittest.TestCase):
             reloaded = Settings(config_path)
             self.assertEqual(reloaded.post_process_timeout_ms, 5000)
 
+    def test_signature_sanitization_and_persistence(self) -> None:
+        import json
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            config_path = Path(temp_dir) / "config.json"
+            defaults = Settings(config_path)
+            self.assertFalse(defaults.signature_enabled)
+            self.assertEqual(defaults.signature_text, "Transcribed from BakBak")
+            self.assertEqual(defaults.signature_place, "new_line")
+
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "labs": {
+                            "signature_enabled": True,
+                            "signature_text": "  — My Signature  ",
+                            "signature_place": "invalid_value",
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            loaded = Settings(config_path)
+            self.assertTrue(loaded.signature_enabled)
+            self.assertEqual(loaded.signature_text, "— My Signature")
+            self.assertEqual(loaded.signature_place, "new_line")
+
+            loaded.update(
+                labs={
+                    "signature_enabled": True,
+                    "signature_text": "Dictated with BakBak",
+                    "signature_place": "same_line",
+                }
+            )
+            reloaded = Settings(config_path)
+            self.assertEqual(reloaded.signature_text, "Dictated with BakBak")
+            self.assertEqual(reloaded.signature_place, "same_line")
+
 
 if __name__ == "__main__":
     unittest.main()

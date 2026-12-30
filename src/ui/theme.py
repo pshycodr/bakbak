@@ -75,6 +75,12 @@ _ICONS = {
         '<path d="m7 9 3 3-3 3"/>'
         '<path d="M13 15h4"/></svg>'
     ),
+    "pen": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>'
+        '<path d="M13 20h7"/></svg>'
+    ),
     "general": (
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'

@@ -4,6 +4,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from ui.labs.custom_processor_row import CustomProcessorRow
+from ui.labs.signature_row import SignatureRow
 from ui.labs.transliteration_row import TransliterationRow
 from ui.widgets import SettingCard
 
@@ -39,32 +40,43 @@ class LabsPage(QWidget):
             card_layout.setSpacing(0)
 
         self.transliteration_row = TransliterationRow(self)
-        divider = QFrame()
-        divider.setObjectName("CardDivider")
-        divider.setFrameShape(QFrame.Shape.HLine)
+        divider_top = QFrame()
+        divider_top.setObjectName("CardDivider")
+        divider_top.setFrameShape(QFrame.Shape.HLine)
+        self.signature_row = SignatureRow(self)
+        divider_bottom = QFrame()
+        divider_bottom.setObjectName("CardDivider")
+        divider_bottom.setFrameShape(QFrame.Shape.HLine)
         self.custom_processor_row = CustomProcessorRow(self)
 
         if card_layout is not None:
             card_layout.addWidget(self.transliteration_row)
-            card_layout.addWidget(divider)
+            card_layout.addWidget(divider_top)
+            card_layout.addWidget(self.signature_row)
+            card_layout.addWidget(divider_bottom)
             card_layout.addWidget(self.custom_processor_row)
         root.addWidget(self.card)
         root.addStretch(1)
 
         self.transliteration_row.draft_changed.connect(self.draft_changed.emit)
+        self.signature_row.draft_changed.connect(self.draft_changed.emit)
         self.custom_processor_row.draft_changed.connect(self.draft_changed.emit)
 
     def set_theme(self, theme: dict[str, str]) -> None:
         self.transliteration_row.set_theme(theme)
+        self.signature_row.set_theme(theme)
         self.custom_processor_row.set_theme(theme)
 
     def sync_from_draft(self, draft: dict[str, Any]) -> None:
         reduce_motion = bool(draft.get("ui", {}).get("reduce_motion", False))
         self.transliteration_row.set_reduce_motion(enabled=reduce_motion)
+        self.signature_row.set_reduce_motion(enabled=reduce_motion)
         self.custom_processor_row.set_reduce_motion(enabled=reduce_motion)
         self.transliteration_row.sync_from_draft(draft)
+        self.signature_row.sync_from_draft(draft)
         self.custom_processor_row.sync_from_draft(draft)
 
     def write_to_draft(self, draft: dict[str, Any]) -> None:
         self.transliteration_row.write_to_draft(draft)
+        self.signature_row.write_to_draft(draft)
         self.custom_processor_row.write_to_draft(draft)

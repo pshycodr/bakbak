@@ -19,6 +19,7 @@ from constants.config import (
 )
 from constants.settings import settings
 from core.pipeline import Pipeline, should_format_english
+from core.signature import append_signature
 from models.catalog import ModelNotInstalledError
 from models.lazy import release_memory
 from models.transliterator import transliterate_text
@@ -314,6 +315,9 @@ class LiveSession(QThread):
                 )
             if self._cancelled:
                 return
+            # Append signature after all text transforms so it always lands at the end.
+            if final_text and settings.signature_enabled:
+                final_text = append_signature(final_text)
             copied = output.deliver(final_text) if final_text else False
             self.finished_result.emit(language, final_text, copied)
         except Exception as error:
