@@ -20,6 +20,7 @@ THEME_OPTIONS = ("system", "dark", "light")
 ENGLISH_ENGINE_OPTIONS = ("whisper", "hima")
 HANDS_FREE_MODES = ("double_full", "double_last_key", "dedicated_hotkey", "off")
 HANDS_FREE_CANCEL_MODES = ("double_esc", "single_esc")
+TRANSLITERATION_ENGINES = ("indic_onnx",)
 
 _ENV_OVERRIDES = {
     "hotkey": "BAKBAK_HOTKEY",
@@ -98,6 +99,17 @@ def _defaults() -> dict[str, Any]:
         },
         "updates": {
             "last_checked_date": "",
+        },
+        "post_process": {
+            "enabled": False,
+            "command": "",
+            "timeout_ms": 3000,
+            "fallback_on_empty": True,
+        },
+        "transliteration": {
+            "enabled": False,
+            "engine": "indic_onnx",
+            "onnx_beam_size": 2,
         },
     }
 
@@ -251,6 +263,36 @@ def _sanitize(
     updates = data.get("updates")
     if isinstance(updates, dict) and isinstance(updates.get("last_checked_date"), str):
         out["updates"]["last_checked_date"] = updates["last_checked_date"].strip()
+
+    post_process = data.get("post_process")
+    if isinstance(post_process, dict):
+        if isinstance(post_process.get("enabled"), bool):
+            out["post_process"]["enabled"] = post_process["enabled"]
+        if isinstance(post_process.get("command"), str):
+            out["post_process"]["command"] = post_process["command"].strip()
+        timeout_ms = post_process.get("timeout_ms")
+        if (
+            isinstance(timeout_ms, int)
+            and not isinstance(timeout_ms, bool)
+            and 100 <= timeout_ms <= 60_000
+        ):
+            out["post_process"]["timeout_ms"] = timeout_ms
+        if isinstance(post_process.get("fallback_on_empty"), bool):
+            out["post_process"]["fallback_on_empty"] = post_process["fallback_on_empty"]
+
+    transliteration = data.get("transliteration")
+    if isinstance(transliteration, dict):
+        if isinstance(transliteration.get("enabled"), bool):
+            out["transliteration"]["enabled"] = transliteration["enabled"]
+        if transliteration.get("engine") in TRANSLITERATION_ENGINES:
+            out["transliteration"]["engine"] = transliteration["engine"]
+        beam_size = transliteration.get("onnx_beam_size")
+        if (
+            isinstance(beam_size, int)
+            and not isinstance(beam_size, bool)
+            and 1 <= beam_size <= 8
+        ):
+            out["transliteration"]["onnx_beam_size"] = beam_size
 
     return out
 
@@ -571,6 +613,34 @@ class Settings:
     @property
     def whisper_model(self) -> str:
         return str(self._data["whisper_model"])
+
+    @property
+    def post_process_enabled(self) -> bool:
+        return bool(self._data["post_process"]["enabled"])
+
+    @property
+    def post_process_command(self) -> str:
+        return str(self._data["post_process"]["command"])
+
+    @property
+    def post_process_timeout_ms(self) -> int:
+        return int(self._data["post_process"]["timeout_ms"])
+
+    @property
+    def post_process_fallback_on_empty(self) -> bool:
+        return bool(self._data["post_process"]["fallback_on_empty"])
+
+    @property
+    def transliteration_enabled(self) -> bool:
+        return bool(self._data["transliteration"]["enabled"])
+
+    @property
+    def transliteration_engine(self) -> str:
+        return str(self._data["transliteration"]["engine"])
+
+    @property
+    def indic_onnx_beam_size(self) -> int:
+        return int(self._data["transliteration"]["onnx_beam_size"])
 
 
 settings = Settings()
