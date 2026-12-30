@@ -60,6 +60,8 @@ class WindowsBuildScriptTests(unittest.TestCase):
         self.assertIn("--output-filename=bakbak.exe", args)
         self.assertIn("--windows-console-mode=disable", args)
         self.assertIn("--jobs=2", args)
+        self.assertNotIn("--include-package-data=sounddevice", args)
+        self.assertNotIn("--include-package-data=soundfile", args)
         self.assertTrue(
             any(
                 arg.startswith("--windows-icon-from-ico=")

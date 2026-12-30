@@ -28,8 +28,6 @@ PACKAGE_DATA = (
 WINDOWS_OPTIONAL_PACKAGE_DATA = (
     "_sounddevice_data",
     "_soundfile_data",
-    "sounddevice",
-    "soundfile",
 )
 
 EXCLUDED_IMPORTS = (
@@ -88,7 +86,12 @@ def _package_data_list(target_platform: str) -> list[str]:
     items = list(PACKAGE_DATA)
     if target_platform == "win32":
         for pkg in WINDOWS_OPTIONAL_PACKAGE_DATA:
-            if importlib.util.find_spec(pkg) is not None and pkg not in items:
+            spec = importlib.util.find_spec(pkg)
+            if (
+                spec is not None
+                and spec.submodule_search_locations is not None
+                and pkg not in items
+            ):
                 items.append(pkg)
     return items
 
