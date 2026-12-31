@@ -17,6 +17,7 @@ from core.pipeline import Pipeline, build_pipeline
 from system import autostart
 from system.hotkey import HotkeyListener
 from system.hotkey_win32 import WindowsHotkeyListener
+from system.portaudio import sd
 from system.single_instance import SingleInstanceServer, notify_running
 from ui.overlay import Bubble
 from ui.pill.handsfree.constants import ARMED_WINDOW_SECONDS
@@ -173,7 +174,7 @@ class LiveApp(QObject):
             return False
         try:
             self._recorder.start(on_level=self.level_received.emit)
-        except OSError as error:
+        except (OSError, sd.PortAudioError) as error:
             self._bubble.show_error("Mic error")
             print(f"Microphone error: {error}", file=sys.stderr)
             return False

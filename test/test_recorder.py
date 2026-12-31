@@ -47,3 +47,19 @@ class RecorderTests(unittest.TestCase):
         empty_tail, empty_total = recorder.read_since(300)
         self.assertEqual(empty_total, 300)
         self.assertEqual(empty_tail.size, 0)
+
+    def test_start_session_shows_mic_error_on_portaudio_error(self) -> None:
+        from app import LiveApp
+        from system.portaudio import sd
+
+        app = LiveApp.__new__(LiveApp)
+        app._session = None
+        app._recorder = MagicMock()
+        app._recorder.start.side_effect = sd.PortAudioError("No input device")
+        app._bubble = MagicMock()
+        app.level_received = MagicMock()
+
+        started = app._start_session()
+
+        self.assertFalse(started)
+        app._bubble.show_error.assert_called_once_with("Mic error")
