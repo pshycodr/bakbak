@@ -73,6 +73,7 @@ def _is_network_failure(message: str) -> bool:
 
 class DownloadPage(QWidget):
     cancel_requested = Signal()
+    skip_requested = Signal()
     back_requested = Signal()
     retry_requested = Signal()
     finish_requested = Signal()
@@ -132,6 +133,7 @@ class DownloadPage(QWidget):
         self.cancel_modal.dismissed.connect(self.cancel_modal.hide)
         self.cancel_modal.keep_clicked.connect(self.cancel_modal.hide)
         self.cancel_modal.confirm_clicked.connect(self._on_cancel_confirmed)
+        self.cancel_modal.skip_clicked.connect(self._on_skip_confirmed)
 
         self._sample_timer = QTimer(self)
         self._sample_timer.setInterval(SPEED_SAMPLE_MS)
@@ -295,6 +297,7 @@ class DownloadPage(QWidget):
             mapped = "failed"
             if _is_network_failure(message):
                 self._tracker.set_network_error(is_error=True)
+                self.full_view.show_network_error(message)
             else:
                 self._show_hard_failure(message)
         self._set_row(
@@ -451,6 +454,10 @@ class DownloadPage(QWidget):
     def _on_cancel_confirmed(self) -> None:
         self.cancel_modal.hide()
         self.cancel_requested.emit()
+
+    def _on_skip_confirmed(self) -> None:
+        self.cancel_modal.hide()
+        self.skip_requested.emit()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and self.cancel_modal.isVisible():

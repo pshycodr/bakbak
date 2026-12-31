@@ -181,3 +181,10 @@ class FullProgressPanel(QWidget):
         self.play_btn.hide()
         self.back_btn.show()
         self.retry_btn.show()
+
+    def show_network_error(self, message: str) -> None:
+        if message:
+            self.error_label.setText(message)
+            self.error_label.show()
+        self.cancel_btn.show()
+        self.retry_btn.show()

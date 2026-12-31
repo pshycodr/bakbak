@@ -96,7 +96,7 @@ class ModelRow(QWidget):
         text_col.addWidget(self._title)
         text_col.addWidget(self._desc)
         text_wrap = QWidget()
-        text_wrap.setFixedWidth(270)
+        text_wrap.setFixedWidth(315)
         text_wrap.setLayout(text_col)
         layout.addWidget(text_wrap)
 
@@ -126,6 +126,7 @@ class ModelRow(QWidget):
         self._bar.set_value(frac, is_stalled=False)
         color = COLOR_ERROR if row.state == "failed" else COLOR_INK
         self._status.setStyleSheet(f"color: {color};")
+        self._status.setToolTip(row.error if row.state == "failed" else "")
 
 
 class MiniModelCol(QWidget):
