@@ -19,6 +19,7 @@ from ui.onboarding.widgets.rotating_word import RotatingWord
 
 class WelcomePage(QWidget):
     next_requested = Signal()
+    exit_requested = Signal()
 
     def __init__(
         self,
@@ -77,6 +78,13 @@ class WelcomePage(QWidget):
         self.start_button.setGeometry(399, 456, 163, 52)
         self.start_button.clicked.connect(self.next_requested.emit)
 
+        self.back_to_settings_button = ChunkyButton(
+            "Back to Settings", self, is_small=True
+        )
+        self.back_to_settings_button.setGeometry(405, 524, 150, 40)
+        self.back_to_settings_button.clicked.connect(self.exit_requested.emit)
+        self.back_to_settings_button.hide()
+
         self._cycle_timer = QTimer(self)
         self._cycle_timer.setInterval(PILL_CYCLE_MS)
         self._cycle_timer.timeout.connect(self._advance_language)
@@ -93,6 +101,9 @@ class WelcomePage(QWidget):
     def set_reduce_motion(self, *, reduce_motion: bool) -> None:
         self._reduce_motion = reduce_motion
         self.mascot.set_reduce_motion(reduce_motion=reduce_motion)
+
+    def set_rerun_mode(self, *, is_rerun: bool) -> None:
+        self.back_to_settings_button.setVisible(is_rerun)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)

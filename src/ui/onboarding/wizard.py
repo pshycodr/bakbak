@@ -57,6 +57,7 @@ class SetupWizard(QWidget):
         self._retry_attempt = 0
         self._session_active = False
         self._has_hard_failure = False
+        self._is_rerun = False
 
         self.scene = QGraphicsScene(
             0.0, 0.0, float(CANVAS_WIDTH), float(CANVAS_HEIGHT), self
@@ -98,6 +99,7 @@ class SetupWizard(QWidget):
         self.stack.addWidget(self.download_page)
 
         self.welcome_page.next_requested.connect(self._go_to_languages)
+        self.welcome_page.exit_requested.connect(self._exit_rerun)
         self.languages_page.back_requested.connect(
             lambda: self.stack.setCurrentIndex(0)
         )
@@ -106,6 +108,7 @@ class SetupWizard(QWidget):
         self.models_page.proceed_requested.connect(self._start_download)
 
         self.download_page.cancel_requested.connect(self._cancel_and_back)
+        self.download_page.skip_requested.connect(self._skip_to_settings)
         self.download_page.back_requested.connect(self._back_to_models)
         self.download_page.retry_requested.connect(self._retry_missing)
         self.download_page.finish_requested.connect(self._on_finish_clicked)
@@ -186,7 +189,7 @@ class SetupWizard(QWidget):
         self._draft["roles"]["english"] = en_pick.id if en_pick is not None else ""
         self._draft["roles"]["indian"] = in_pick.id if in_pick is not None else ""
         self._draft["roles"]["other"] = extra_pick.id if extra_pick is not None else ""
-        self._draft["setup"]["completed"] = False
+        self._draft["setup"]["completed"] = self._is_rerun
         settings.apply_snapshot(self._draft)
 
         models_dir = Path(models_dir_str).expanduser()
@@ -276,6 +279,37 @@ class SetupWizard(QWidget):
         self._draft["setup"]["completed"] = True
         settings.apply_snapshot(self._draft)
 
+    def start_rerun(self) -> None:
+        self._is_rerun = True
+        self._session_active = False
+        self._has_hard_failure = False
+        self._retry_timer.stop()
+        self.languages_page.refresh_from_settings()
+        self.welcome_page.set_rerun_mode(is_rerun=True)
+        self.stack.setCurrentIndex(0)
+
+    def _exit_rerun(self) -> None:
+        self._session_active = False
+        self._retry_timer.stop()
+        self.download_page.shutdown()
+        self._is_rerun = False
+        self.welcome_page.set_rerun_mode(is_rerun=False)
+        self.completed.emit()
+
+    def _skip_to_settings(self) -> None:
+        self._session_active = False
+        self._retry_timer.stop()
+        self._downloader.cancel_all()
+        self.download_page.shutdown()
+        snapshot = settings.snapshot()
+        snapshot["setup"]["completed"] = True
+        settings.apply_snapshot(snapshot)
+        self._is_rerun = False
+        self.welcome_page.set_rerun_mode(is_rerun=False)
+        self.completed.emit()
+
     def _on_finish_clicked(self) -> None:
         self.download_page.shutdown()
+        self._is_rerun = False
+        self.welcome_page.set_rerun_mode(is_rerun=False)
         self.completed.emit()

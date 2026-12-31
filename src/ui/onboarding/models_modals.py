@@ -252,11 +252,12 @@ class FormatterChoiceModal(_ModalBackdrop):
 class CancelDownloadModal(_ModalBackdrop):
     keep_clicked = Signal()
     confirm_clicked = Signal()
+    skip_clicked = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.card = _ModalCard(self)
-        self.card.setGeometry(240, 224, 480, 232)
+        self.card.setGeometry(140, 210, 680, 256)
 
         col = QVBoxLayout(self.card)
         col.setContentsMargins(28, 26, 28, 30)
@@ -277,14 +278,24 @@ class CancelDownloadModal(_ModalBackdrop):
         col.addStretch(1)
 
         buttons = QHBoxLayout()
-        buttons.setSpacing(14)
+        buttons.setSpacing(12)
         buttons.addStretch(1)
-        self.keep_btn = ChunkyButton("Keep downloading", self.card)
+        self.keep_btn = ChunkyButton("Keep downloading", self.card, is_small=True)
         self.keep_btn.clicked.connect(self.keep_clicked.emit)
-        self.confirm_btn = ChunkyButton("Cancel download", self.card, is_danger=True)
+        self.confirm_btn = ChunkyButton(
+            "Back to models", self.card, is_danger=True, is_small=True
+        )
         self.confirm_btn.clicked.connect(self.confirm_clicked.emit)
+        self.skip_btn = ChunkyButton(
+            "Continue without downloading",
+            self.card,
+            is_green=True,
+            is_small=True,
+        )
+        self.skip_btn.clicked.connect(self.skip_clicked.emit)
         buttons.addWidget(self.keep_btn)
         buttons.addWidget(self.confirm_btn)
+        buttons.addWidget(self.skip_btn)
         buttons.addStretch(1)
         col.addLayout(buttons)
 
@@ -292,11 +303,12 @@ class CancelDownloadModal(_ModalBackdrop):
         if done_bytes >= 1024 * 1024:
             text = (
                 f"{format_size_mb_gb(done_bytes)} downloaded so far will be removed. "
-                "The unfinished download will stop and restart from the beginning next time."
+                "Go back to model selection, or continue to Settings and download later."
             )
         else:
             text = (
-                "This cancels the download and removes the unfinished download files."
+                "Stop downloading and go back to model selection, "
+                "or continue to Settings without downloading now."
             )
         self._body.setText(text)
         self.show()

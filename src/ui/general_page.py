@@ -68,6 +68,7 @@ class GeneralPage(QWidget):
     draft_changed = Signal()
     theme_changed = Signal(str)
     reset_requested = Signal()
+    setup_wizard_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -356,8 +357,19 @@ class GeneralPage(QWidget):
         )
         root.addWidget(writing_card)
 
-        # Reset
+        # Setup & Reset
         reset_card = SettingCard()
+        rerun_btn = QPushButton("Run setup wizard")
+        rerun_btn.setObjectName("ControlButton")
+        rerun_btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        rerun_btn.clicked.connect(self.setup_wizard_requested.emit)
+        reset_card.add_row(
+            SettingRow(
+                "Setup wizard",
+                "Re-run onboarding without deleting or modifying existing models or settings.",
+                rerun_btn,
+            )
+        )
         reset_btn = QPushButton("Reset to defaults")
         reset_btn.setObjectName("DangerButton")
         reset_btn.setFocusPolicy(Qt.FocusPolicy.StrongFocus)

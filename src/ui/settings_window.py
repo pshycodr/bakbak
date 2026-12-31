@@ -142,6 +142,7 @@ class SettingsWindow(QMainWindow):
         self.general_page.draft_changed.connect(lambda: self._on_page_edited("general"))
         self.general_page.theme_changed.connect(self.apply_theme)
         self.general_page.reset_requested.connect(self._reset_defaults)
+        self.general_page.setup_wizard_requested.connect(self._open_setup_wizard)
         self.languages_page.draft_changed.connect(
             lambda: self._on_page_edited("languages")
         )
@@ -419,6 +420,10 @@ class SettingsWindow(QMainWindow):
             self._outer_stack.setCurrentIndex(0)
         self.apply_theme(self._draft["ui"]["theme"])
         self._refresh_all_pages()
+
+    def _open_setup_wizard(self) -> None:
+        self._wizard.start_rerun()
+        self._outer_stack.setCurrentIndex(1)
 
     def _on_wizard_completed(self) -> None:
         self._outer_stack.setCurrentIndex(0)
