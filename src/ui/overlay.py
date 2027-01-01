@@ -308,11 +308,20 @@ class Bubble(QWidget):
         screen = (
             QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         )
+        if screen is None:
+            return
         geo = screen.availableGeometry()
         x = geo.center().x() - target_w // 2
         y = geo.bottom() - target_h - settings.bubble_bottom_margin
-        self.setFixedSize(target_w, target_h)
-        self.setGeometry(x, y, target_w, target_h)
+        if self.width() != target_w or self.height() != target_h:
+            self.setFixedSize(target_w, target_h)
+        if (
+            self.x() != x
+            or self.y() != y
+            or self.width() != target_w
+            or self.height() != target_h
+        ):
+            self.setGeometry(x, y, target_w, target_h)
         self.pill.move((target_w - BUBBLE_WIDTH) // 2, target_h - BUBBLE_HEIGHT)
 
     def _paint_transcript_card(self, p: QPainter, w: float) -> None:
