@@ -48,6 +48,7 @@ _ALT_MODELS_DIR = Path.home() / ".local" / "share" / "bakbak" / "models"
 class LanguagesPage(QWidget):
     back_requested = Signal()
     download_requested = Signal(list, str, object)
+    folder_picker_closed = Signal()
 
     def __init__(
         self,
@@ -249,7 +250,10 @@ class LanguagesPage(QWidget):
         elif alt_action is not None and picked == alt_action:
             self._models_dir = alt_dir
         elif picked == choose_action:
-            chosen = pick_folder("Choose model folder", self._models_dir, self)
+            try:
+                chosen = pick_folder("Choose model folder", self._models_dir, self)
+            finally:
+                self.folder_picker_closed.emit()
             if chosen:
                 self._models_dir = chosen
         self._update_folder_button_label()

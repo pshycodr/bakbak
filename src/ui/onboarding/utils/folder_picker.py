@@ -5,7 +5,7 @@ import sys
 import uuid
 
 from PySide6.QtCore import SLOT, QEventLoop, QObject, QTimer, QUrl, Slot
-from PySide6.QtWidgets import QFileDialog, QWidget
+from PySide6.QtWidgets import QApplication, QFileDialog, QWidget
 
 _PORTAL_SERVICE = "org.freedesktop.portal.Desktop"
 _PORTAL_PATH = "/org/freedesktop/portal/desktop"
@@ -149,6 +149,23 @@ def _pick_via_cli(title: str, start_dir: str) -> tuple[bool, str | None]:
     return False, None
 
 
+def _is_inside_graphics_scene(widget: QWidget | None) -> bool:
+    current = widget
+    while current is not None:
+        if current.graphicsProxyWidget() is not None:
+            return True
+        current = current.parentWidget()
+    return False
+
+
+def _resolve_dialog_parent(parent: QWidget | None) -> QWidget | None:
+    if parent is None:
+        return None
+    if _is_inside_graphics_scene(parent):
+        return QApplication.activeWindow()
+    return parent.window()
+
+
 def pick_folder(
     title: str,
     start_dir: str,
@@ -162,8 +179,6 @@ def pick_folder(
     if handled:
         return chosen
 
-    top_parent: QWidget | None = None
-    if parent is not None and parent.graphicsProxyWidget() is None:
-        top_parent = parent.window()
+    top_parent = _resolve_dialog_parent(parent)
     fallback = QFileDialog.getExistingDirectory(top_parent, title, start_dir)
     return fallback or None
