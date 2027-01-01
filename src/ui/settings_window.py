@@ -1,4 +1,5 @@
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -51,11 +52,7 @@ class SettingsWindow(QMainWindow):
         super().__init__(parent)
         self.setWindowTitle("BakBak Settings")
         self.setWindowIcon(app_icon())
-        self.setWindowFlags(
-            Qt.WindowType.Dialog
-            | Qt.WindowType.WindowTitleHint
-            | Qt.WindowType.WindowCloseButtonHint
-        )
+        self.setWindowFlags(Qt.WindowType.Window)
         self.resize(960, 680)
         self.setMinimumSize(780, 560)
         self._centered = False
@@ -115,23 +112,28 @@ class SettingsWindow(QMainWindow):
         self._outer_stack.addWidget(self._main_root)
         self._outer_stack.addWidget(self._wizard)
 
+        self._use_top_bar = sys.platform.startswith("linux")
         self._top_bar_height = 38
         self._top_bar_visible = False
-        self._top_bar = self._build_top_bar()
-        self._top_bar.setGeometry(
-            0, -self._top_bar_height, self.width(), self._top_bar_height
-        )
-        self._top_anim = QPropertyAnimation(self._top_bar, b"geometry", self)
-        self._top_anim.setDuration(140)
-        self._top_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._top_hide_timer = QTimer(self)
-        self._top_hide_timer.setSingleShot(True)
-        self._top_hide_timer.setInterval(220)
-        self._top_hide_timer.timeout.connect(self._hide_top_bar)
-
-        app = QGuiApplication.instance()
-        if app is not None:
-            app.installEventFilter(self)
+        self._top_bar: QFrame | None = None
+        self._top_close_btn: QPushButton | None = None
+        self._top_anim: QPropertyAnimation | None = None
+        self._top_hide_timer: QTimer | None = None
+        if self._use_top_bar:
+            self._top_bar = self._build_top_bar()
+            self._top_bar.setGeometry(
+                0, -self._top_bar_height, self.width(), self._top_bar_height
+            )
+            self._top_anim = QPropertyAnimation(self._top_bar, b"geometry", self)
+            self._top_anim.setDuration(140)
+            self._top_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+            self._top_hide_timer = QTimer(self)
+            self._top_hide_timer.setSingleShot(True)
+            self._top_hide_timer.setInterval(220)
+            self._top_hide_timer.timeout.connect(self._hide_top_bar)
+            app = QGuiApplication.instance()
+            if app is not None:
+                app.installEventFilter(self)
 
         self._connect_signals()
         self._select_page(0)
@@ -234,6 +236,12 @@ class SettingsWindow(QMainWindow):
         return bar
 
     def _show_top_bar(self) -> None:
+        if (
+            self._top_bar is None
+            or self._top_anim is None
+            or self._top_hide_timer is None
+        ):
+            return
         self._top_hide_timer.stop()
         if self._top_bar_visible:
             return
@@ -245,6 +253,8 @@ class SettingsWindow(QMainWindow):
         self._top_anim.start()
 
     def _hide_top_bar(self) -> None:
+        if self._top_bar is None or self._top_anim is None:
+            return
         if not self._top_bar_visible:
             return
         self._top_bar_visible = False
@@ -256,6 +266,8 @@ class SettingsWindow(QMainWindow):
         self._top_anim.start()
 
     def eventFilter(self, obj, event) -> bool:
+        if not self._use_top_bar or self._top_hide_timer is None or event is None:
+            return super().eventFilter(obj, event)
         if self.isVisible() and event.type() in (
             QEvent.Type.MouseMove,
             QEvent.Type.HoverMove,
@@ -286,8 +298,9 @@ class SettingsWindow(QMainWindow):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        y = 0 if self._top_bar_visible else -self._top_bar_height
-        self._top_bar.setGeometry(0, y, self.width(), self._top_bar_height)
+        if self._top_bar is not None:
+            y = 0 if self._top_bar_visible else -self._top_bar_height
+            self._top_bar.setGeometry(0, y, self.width(), self._top_bar_height)
 
     def _build_footer(self) -> QFrame:
         footer = QFrame()
@@ -382,7 +395,8 @@ class SettingsWindow(QMainWindow):
         if isinstance(app, QGuiApplication):
             app.setPalette(pal)
         self.setStyleSheet(build_stylesheet(theme))
-        self._top_close_btn.setIcon(svg_icon("close", theme["text"], 15))
+        if self._top_close_btn is not None:
+            self._top_close_btn.setIcon(svg_icon("close", theme["text"], 15))
         for icon_name, btn in self._nav_buttons:
             active = bool(btn.property("active"))
             btn.setIcon(
