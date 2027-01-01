@@ -142,6 +142,8 @@ class ModelsPage(QWidget):
         self._sort_dir = 1
         self._open_id: str | None = None
         self._rows: dict[str, ModelRowWidget] = {}
+        self._last_section_ids: dict[_TableSection, tuple[str, ...]] = {}
+        self._max_done_by_id: dict[str, int] = {}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 20, 24, 20)
@@ -351,8 +353,9 @@ class ModelsPage(QWidget):
 
     def _apply_filters(self) -> None:
         query = self.search_input.text().strip().lower()
-        for sec in self._sections:
-            sec.clear_rows()
+        grouped: dict[_TableSection, list[ModelRowWidget]] = {
+            sec: [] for sec in self._sections
+        }
 
         matched = 0
         for entry in self._sorted_entries(list(self._entries)):
@@ -364,15 +367,22 @@ class ModelsPage(QWidget):
             matched += 1
             fits, _ = fits_pc(entry, self._hardware)
             if entry.category != "transcription":
-                self._sec_components.add_row(row)
+                grouped[self._sec_components].append(row)
             elif not fits:
-                self._sec_unavailable.add_row(row)
+                grouped[self._sec_unavailable].append(row)
             elif self._effective_state(entry) == "installed":
-                self._sec_downloaded.add_row(row)
+                grouped[self._sec_downloaded].append(row)
             else:
-                self._sec_available.add_row(row)
+                grouped[self._sec_available].append(row)
 
         for sec in self._sections:
+            rows = grouped[sec]
+            row_ids = tuple(row.entry.id for row in rows)
+            if self._last_section_ids.get(sec) != row_ids:
+                sec.clear_rows()
+                for row in rows:
+                    sec.add_row(row)
+                self._last_section_ids[sec] = row_ids
             sec.sync_visibility()
         self._empty_lbl.setVisible(matched == 0)
 
@@ -457,16 +467,20 @@ class ModelsPage(QWidget):
     def on_download_progress(
         self, model_id: str, done: int, total: int, speed: float, eta: int
     ) -> None:
+        clamped_done = max(self._max_done_by_id.get(model_id, 0), done)
+        self._max_done_by_id[model_id] = clamped_done
         row = self._rows.get(model_id)
         if row is not None:
-            row.set_progress(done, total, speed, eta)
+            row.set_progress(clamped_done, total, speed, eta)
         if self._open_id == model_id:
-            self.drawer.set_progress(done, total)
+            self.drawer.set_progress(clamped_done, total)
 
     def on_overall_progress(self, done: int, total: int) -> None:
         del done, total
 
     def on_download_state(self, model_id: str, state: str, message: str) -> None:
+        if state in ("installed", "failed", "not_installed"):
+            self._max_done_by_id.pop(model_id, None)
         if state == "installed":
             entry = self._by_id.get(model_id)
             self._toast.show_message(f"{entry.name if entry else model_id} installed.")

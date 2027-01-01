@@ -445,7 +445,10 @@ class DetailsDrawer(QFrame):
         prev_state = self._state
         self._state = state
         self._error = error
-        if state != "downloading" or prev_state != "downloading":
+        if state not in ("downloading", "verifying") or prev_state not in (
+            "downloading",
+            "verifying",
+        ):
             self._last_progress = None
         if roles is not None:
             self._roles = dict(roles)
@@ -499,7 +502,7 @@ class DetailsDrawer(QFrame):
 
     def set_progress(self, done: int, total: int) -> None:
         frac = (done / total) if total > 0 else 0.0
-        clamped = max(0.0, min(1.0, frac))
+        clamped = max(self._last_progress or 0.0, max(0.0, min(1.0, frac)))
         self._last_progress = clamped
         pct = min(100, max(0, round(clamped * 100)))
         self._dl_pct.setText(f"{pct}%")

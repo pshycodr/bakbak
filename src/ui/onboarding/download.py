@@ -308,7 +308,7 @@ class DownloadPage(QWidget):
                 title=row.title,
                 description=row.description,
                 total_bytes=row.total_bytes,
-                done_bytes=self._tracker.model_done(registry_id),
+                done_bytes=max(row.done_bytes, self._tracker.model_done(registry_id)),
                 state=mapped,
                 error=message,
             )

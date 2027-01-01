@@ -1,4 +1,5 @@
 import json
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,8 @@ _DEFAULT_ALLOWED_EXACT = {"huggingface.co"}
 TRANSFER_TIMEOUT_MS = 60_000
 MAX_TRANSIENT_RETRIES = 2
 TRANSIENT_RETRY_DELAY_MS = 500
+PROGRESS_THROTTLE_SECONDS = 0.08
+VERIFY_STATE_MIN_BYTES = 5 * 1024 * 1024
 _TRANSIENT_NETWORK_ERRORS = (
     QNetworkReply.NetworkError.TimeoutError,
     QNetworkReply.NetworkError.RemoteHostClosedError,
@@ -84,6 +87,9 @@ class ModelTransfer(QObject):
         self._started_at = 0.0
         self._redirects = 0
         self._transient_retries = 0
+        self._max_emitted_done = 0
+        self._last_progress_emit_at = 0.0
+        self._emitted_verifying = False
         self._cur_part: Path | None = None
         self._cur_meta: Path | None = None
         self._cur_final: Path | None = None
@@ -95,6 +101,9 @@ class ModelTransfer(QObject):
         self._file_idx = 0
         self._completed_bytes = 0
         self._current_file_offset = 0
+        self._max_emitted_done = 0
+        self._last_progress_emit_at = 0.0
+        self._emitted_verifying = False
         try:
             self.dest_dir.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
@@ -115,10 +124,18 @@ class ModelTransfer(QObject):
         self._cleanup_current_part()
         self.state_changed.emit(self.entry.id, "not_installed", "")
 
-    def _close_fp(self) -> None:
-        if self._fp is not None:
-            self._fp.close()
-            self._fp = None
+    def _close_fp(self, *, should_sync: bool = False) -> None:
+        fp = self._fp
+        if fp is None:
+            return
+        self._fp = None
+        if should_sync:
+            try:
+                fp.flush()
+                os.fsync(fp.fileno())
+            except (OSError, ValueError):
+                pass
+        fp.close()
 
     def _cleanup_current_part(self) -> None:
         for p in (self._cur_part, self._cur_meta):
@@ -186,10 +203,15 @@ class ModelTransfer(QObject):
         self._redirects = 0
         if mf.size > 0 and offset == mf.size:
             self._emit_progress()
-            self.state_changed.emit(self.entry.id, "verifying", "")
+            self._emit_verifying_if_large(mf)
             self._verifier.start(part, mf.size, mf.sha256)
             return
         self._send_request(url, offset)
+
+    def _emit_verifying_if_large(self, mf: RegistryFile) -> None:
+        if mf.size >= VERIFY_STATE_MIN_BYTES:
+            self._emitted_verifying = True
+            self.state_changed.emit(self.entry.id, "verifying", "")
 
     def _resume_offset(
         self, part: Path, meta: Path, url: str, expected_size: int
@@ -264,12 +286,21 @@ class ModelTransfer(QObject):
             self._fail(f"Disk write failed: {exc}")
             return
         self._current_file_offset += len(data)
-        self._emit_progress()
+        self._emit_progress(should_throttle=True)
 
-    def _emit_progress(self) -> None:
-        done = self._completed_bytes + self._current_file_offset
+    def _emit_progress(self, *, should_throttle: bool = False) -> None:
+        now = time.monotonic()
+        if (
+            should_throttle
+            and (now - self._last_progress_emit_at) < PROGRESS_THROTTLE_SECONDS
+        ):
+            return
+        raw_done = self._completed_bytes + self._current_file_offset
+        done = max(self._max_emitted_done, raw_done)
+        self._max_emitted_done = done
+        self._last_progress_emit_at = now
         total = max(self.entry.total_bytes, done)
-        elapsed = max(0.001, time.monotonic() - self._started_at)
+        elapsed = max(0.001, now - self._started_at)
         speed = done / elapsed
         eta = int((total - done) / speed) if speed > 1.0 and total > done else 0
         self.progress.emit(self.entry.id, done, total, speed, eta)
@@ -308,7 +339,7 @@ class ModelTransfer(QObject):
                     reply.deleteLater()
                     self._fail(f"Disk write failed: {exc}")
                     return
-        self._close_fp()
+        self._close_fp(should_sync=(err == QNetworkReply.NetworkError.NoError))
         reply.deleteLater()
         if self._cancelled or self._failed:
             return
@@ -332,7 +363,7 @@ class ModelTransfer(QObject):
             return
         mf = self.entry.files[self._file_idx]
         assert self._cur_part is not None
-        self.state_changed.emit(self.entry.id, "verifying", "")
+        self._emit_verifying_if_large(mf)
         self._verifier.start(self._cur_part, mf.size, mf.sha256)
 
     def _on_verified(self, ok: bool, message: str) -> None:
@@ -349,11 +380,14 @@ class ModelTransfer(QObject):
         except OSError as exc:
             self._fail(f"Cannot finalize file: {exc}")
             return
+        was_verifying = self._emitted_verifying
+        self._emitted_verifying = False
         self._completed_bytes += self._cur_final.stat().st_size
         self._current_file_offset = 0
         self._file_idx += 1
         self._emit_progress()
-        self.state_changed.emit(self.entry.id, "downloading", "")
+        if was_verifying and self._file_idx < len(self.entry.files):
+            self.state_changed.emit(self.entry.id, "downloading", "")
         self._next_file()
 
 

@@ -244,7 +244,10 @@ class ModelRowWidget(QFrame):
         self._state = state
         self._in_use = in_use
         self._error = error
-        if state != "downloading" or prev_state != "downloading":
+        if state not in ("downloading", "verifying") or prev_state not in (
+            "downloading",
+            "verifying",
+        ):
             self._last_progress = None
         self._in_use_badge.setVisible(in_use and self.entry.category != "component")
 
@@ -324,7 +327,7 @@ class ModelRowWidget(QFrame):
     def set_progress(self, done: int, total: int, speed_bps: float, eta: int) -> None:
         del speed_bps, eta
         frac = (done / total) if total > 0 else 0.0
-        clamped = max(0.0, min(1.0, frac))
+        clamped = max(self._last_progress or 0.0, max(0.0, min(1.0, frac)))
         self._last_progress = clamped
         pct = min(100, max(0, round(clamped * 100)))
         self._pct_lbl.setText(f"{pct}%")
