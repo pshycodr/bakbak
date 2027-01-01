@@ -132,7 +132,9 @@ class LiveApp(QObject):
             self._pipeline.mark_cleaner_stale()
         if "whisper_model" in changed:
             self._pipeline.mark_whisper_stale()
-        if "models.dir" in changed:
+        if "models.dir" in changed or (
+            "setup.completed" in changed and settings.setup_completed
+        ):
             self._pipeline.mark_all_stale()
         if any(
             key.startswith(
