@@ -77,10 +77,11 @@ class RoleCardsRow(QWidget):
         try:
             for role, _title in _ROLE_META:
                 combo = self._combos[role]
-                combo.clear()
+                if combo.view().isVisible():
+                    continue
+                items: list[tuple[str, str]] = []
                 if role == "other":
-                    combo.addItem("None", "")
-                current = roles.get(role, "")
+                    items.append(("None", ""))
                 for entry in entries:
                     if entry.id not in installed_ids:
                         continue
@@ -89,11 +90,19 @@ class RoleCardsRow(QWidget):
                     )
                     if not ok:
                         continue
-                    combo.addItem(entry.name, entry.id)
+                    items.append((entry.name, entry.id))
+                existing = [
+                    (combo.itemText(i), str(combo.itemData(i) or ""))
+                    for i in range(combo.count())
+                ]
+                if items != existing:
+                    combo.clear()
+                    for label, data in items:
+                        combo.addItem(label, data)
+                current = roles.get(role, "")
                 idx = combo.findData(current)
-                if idx >= 0:
-                    combo.setCurrentIndex(idx)
-                elif combo.count() > 0:
-                    combo.setCurrentIndex(0)
+                target_idx = idx if idx >= 0 else (0 if combo.count() > 0 else -1)
+                if target_idx >= 0 and combo.currentIndex() != target_idx:
+                    combo.setCurrentIndex(target_idx)
         finally:
             self._updating = False
