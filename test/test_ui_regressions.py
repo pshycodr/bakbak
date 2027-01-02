@@ -25,6 +25,7 @@ from ui.onboarding.utils.folder_picker import (
     _resolve_dialog_parent,
 )
 from ui.overlay import Bubble
+from ui.stepper import STEPPER_HEIGHT, STEPPER_WIDTH, NumberStepper
 
 
 def _make_dummy_entry(size: int) -> RegistryEntry:
@@ -210,6 +211,42 @@ class UiRegressionTests(unittest.TestCase):
             patch("ui.overlay.QGuiApplication.primaryScreen", return_value=None),
         ):
             bubble._sync_geometry()
+
+    def test_stepper_buttons_step_clamp_and_share_uniform_size(self) -> None:
+        from ui.general_page import GeneralPage
+
+        stepper = NumberStepper(label="Double-tap window")
+        self.addCleanup(stepper.deleteLater)
+        stepper.setRange(150, 250)
+        stepper.setSingleStep(50)
+        stepper.setSuffix(" ms")
+        stepper.setValue(150)
+        self.assertFalse(stepper.decrease_button.isEnabled())
+        self.assertTrue(stepper.increase_button.isEnabled())
+        self.assertEqual(stepper.width(), STEPPER_WIDTH)
+        self.assertEqual(stepper.height(), STEPPER_HEIGHT)
+
+        stepper.increase_button.click()
+        self.assertEqual(stepper.value(), 200)
+        self.assertTrue(stepper.decrease_button.isEnabled())
+        stepper.increase_button.click()
+        self.assertEqual(stepper.value(), 250)
+        self.assertFalse(stepper.increase_button.isEnabled())
+
+        page = GeneralPage()
+        self.addCleanup(page.deleteLater)
+        widths = {
+            page.hands_free_max_spin.width(),
+            page.hands_free_tap_spin.width(),
+            page.margin_spin.width(),
+        }
+        heights = {
+            page.hands_free_max_spin.height(),
+            page.hands_free_tap_spin.height(),
+            page.margin_spin.height(),
+        }
+        self.assertEqual(widths, {STEPPER_WIDTH})
+        self.assertEqual(heights, {STEPPER_HEIGHT})
 
 
 if __name__ == "__main__":

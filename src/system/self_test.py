@@ -193,6 +193,7 @@ APP_MODULES = (
     "ui.pipeline_page",
     "ui.settings_window",
     "ui.setup_wizard",
+    "ui.stepper",
     "ui.theme",
     "ui.widgets",
 )

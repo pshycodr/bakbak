@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMessageBox,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -21,6 +20,7 @@ from constants.settings import (
 )
 from system import autostart
 from system.portaudio import sd
+from ui.stepper import NumberStepper
 from ui.widgets import (
     SegmentedControl,
     SettingCard,
@@ -74,6 +74,7 @@ class GeneralPage(QWidget):
         super().__init__(parent)
         self._syncing = False
         self._toggles: list[ToggleSwitch] = []
+        self._steppers: list[NumberStepper] = []
 
         root = QVBoxLayout(self)
         root.setContentsMargins(28, 24, 28, 24)
@@ -170,10 +171,9 @@ class GeneralPage(QWidget):
         )
         input_card.add_row(self.hands_free_cancel_row)
 
-        self.hands_free_max_spin = QSpinBox()
+        self.hands_free_max_spin = self._make_stepper("Maximum hands-free length")
         self.hands_free_max_spin.setRange(1, 60)
         self.hands_free_max_spin.setSuffix(" min")
-        self.hands_free_max_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.hands_free_max_spin.valueChanged.connect(self._on_changed)
         self.hands_free_max_row = SettingRow(
             "Maximum hands-free length",
@@ -182,11 +182,10 @@ class GeneralPage(QWidget):
         )
         input_card.add_row(self.hands_free_max_row)
 
-        self.hands_free_tap_spin = QSpinBox()
+        self.hands_free_tap_spin = self._make_stepper("Double-tap window")
         self.hands_free_tap_spin.setRange(150, 1000)
         self.hands_free_tap_spin.setSingleStep(50)
         self.hands_free_tap_spin.setSuffix(" ms")
-        self.hands_free_tap_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.hands_free_tap_spin.valueChanged.connect(self._on_changed)
         self.hands_free_tap_row = SettingRow(
             "Double-tap window",
@@ -287,10 +286,9 @@ class GeneralPage(QWidget):
             )
         )
 
-        self.margin_spin = QSpinBox()
+        self.margin_spin = self._make_stepper("Pill distance from bottom")
         self.margin_spin.setRange(8, 300)
         self.margin_spin.setSuffix(" px")
-        self.margin_spin.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.margin_spin.valueChanged.connect(self._on_changed)
         audio_card.add_row(
             SettingRow(
@@ -395,6 +393,11 @@ class GeneralPage(QWidget):
         self._toggles.append(t)
         return t
 
+    def _make_stepper(self, label: str) -> NumberStepper:
+        stepper = NumberStepper(label=label)
+        self._steppers.append(stepper)
+        return stepper
+
     @staticmethod
     def _make_combo() -> QComboBox:
         cb = QComboBox()
@@ -404,6 +407,8 @@ class GeneralPage(QWidget):
     def set_theme(self, theme: dict[str, str]) -> None:
         for toggle in self._toggles:
             toggle.set_theme(theme)
+        for stepper in self._steppers:
+            stepper.set_theme(theme)
 
     def _on_theme_selected(self, value: str) -> None:
         if not self._syncing:

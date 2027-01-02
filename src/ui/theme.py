@@ -151,6 +151,16 @@ _ICONS = {
         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
         '<path d="M9 5l7 7-7 7"/></svg>'
     ),
+    "minus": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M5 12h14"/></svg>'
+    ),
+    "plus": (
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M12 5v14M5 12h14"/></svg>'
+    ),
 }
 
 
@@ -641,6 +651,132 @@ QComboBox:focus, QSpinBox:focus, QLineEdit:focus, QPushButton#ControlButton:focu
 QComboBox:disabled, QSpinBox:disabled, QLineEdit:disabled, QPushButton#ControlButton:disabled {{
     color: {theme["muted"]};
     background-color: {theme["surface"]};
+}}
+
+QFrame#StepperFrame {{
+    background-color: {theme["surface2"]};
+    border: 1px solid {theme["line"]};
+    border-radius: 10px;
+    padding: 1px;
+}}
+
+QFrame#StepperFrame:hover {{
+    border: 1px solid {theme["accent"]};
+}}
+
+QFrame#StepperFrame[focused="true"] {{
+    border: 2px solid {theme["accent"]};
+    padding: 0px;
+}}
+
+QSpinBox#StepperInput {{
+    background-color: transparent;
+    color: {theme["text"]};
+    border: none;
+    border-radius: 0px;
+    padding: 0px 4px;
+    min-height: 0px;
+    font-size: 13.5px;
+    font-weight: 500;
+    selection-background-color: {theme["accent_fill"]};
+    selection-color: {theme["on_accent"]};
+}}
+
+QSpinBox#StepperInput:focus {{
+    border: none;
+    outline: none;
+}}
+
+QSpinBox#StepperInput:disabled {{
+    background-color: transparent;
+    color: {theme["muted"]};
+}}
+
+QPushButton#StepperDec, QPushButton#StepperInc {{
+    background-color: transparent;
+    border: none;
+    padding: 0px;
+    min-height: 0px;
+    color: {theme["text"]};
+}}
+
+QPushButton#StepperDec {{
+    border-top-left-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-right: 1px solid {theme["line"]};
+}}
+
+QPushButton#StepperInc {{
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+    border-left: 1px solid {theme["line"]};
+}}
+
+QPushButton#StepperDec:hover, QPushButton#StepperInc:hover {{
+    background-color: {theme["surface"]};
+}}
+
+QPushButton#StepperDec:pressed, QPushButton#StepperInc:pressed {{
+    background-color: {theme["bg"]};
+}}
+
+QPushButton#StepperDec:focus, QPushButton#StepperInc:focus {{
+    border: 2px solid {theme["accent"]};
+    outline: none;
+}}
+
+QPushButton#StepperDec:disabled, QPushButton#StepperInc:disabled {{
+    background-color: transparent;
+    color: {theme["muted"]};
+}}
+
+QSpinBox::up-button, QSpinBox::down-button {{
+    subcontrol-origin: border;
+    width: 22px;
+    background-color: transparent;
+    border: none;
+    border-left: 1px solid {theme["line"]};
+}}
+
+QSpinBox::up-button {{
+    subcontrol-position: top right;
+    border-top-right-radius: 9px;
+    border-bottom: 1px solid {theme["line"]};
+}}
+
+QSpinBox::down-button {{
+    subcontrol-position: bottom right;
+    border-bottom-right-radius: 9px;
+}}
+
+QSpinBox::up-button:hover, QSpinBox::down-button:hover {{
+    background-color: {theme["surface"]};
+}}
+
+QSpinBox::up-arrow {{
+    image: none;
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-bottom: 5px solid {theme["text"]};
+}}
+
+QSpinBox::down-arrow {{
+    image: none;
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid {theme["text"]};
+}}
+
+QSpinBox::up-arrow:disabled, QSpinBox::up-arrow:off {{
+    border-bottom-color: {theme["muted"]};
+}}
+
+QSpinBox::down-arrow:disabled, QSpinBox::down-arrow:off {{
+    border-top-color: {theme["muted"]};
 }}
 
 QPushButton#ControlButton[recording="true"] {{
