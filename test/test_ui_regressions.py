@@ -248,6 +248,86 @@ class UiRegressionTests(unittest.TestCase):
         self.assertEqual(widths, {STEPPER_WIDTH})
         self.assertEqual(heights, {STEPPER_HEIGHT})
 
+    def test_setting_card_hides_dividers_for_hidden_rows(self) -> None:
+        from ui.widgets import SettingCard
+
+        card = SettingCard()
+        self.addCleanup(card.deleteLater)
+        rows = [QWidget() for _ in range(5)]
+        for row in rows:
+            card.add_row(row)
+
+        for idx in (1, 2, 3):
+            rows[idx].hide()
+        card.sync_dividers()
+
+        visible_dividers = [
+            div for div, _row in card._rows if div is not None and not div.isHidden()
+        ]
+        self.assertEqual(len(visible_dividers), 1)
+
+        rows[0].hide()
+        card.sync_dividers()
+        visible_dividers = [
+            div for div, _row in card._rows if div is not None and not div.isHidden()
+        ]
+        self.assertEqual(len(visible_dividers), 0)
+
+    def test_wizard_fit_canvas_caps_scale_at_one(self) -> None:
+        from ui.onboarding.wizard import SetupWizard
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mgr = AsyncDownloadManager(Path(tmp))
+            wizard = SetupWizard(mgr)
+            self.addCleanup(wizard.deleteLater)
+            self.addCleanup(mgr.deleteLater)
+            wizard.resize(1920, 1080)
+            wizard.show()
+            QApplication.processEvents()
+            wizard._fit_canvas()
+            self.assertAlmostEqual(wizard.view.transform().m11(), 1.0, places=3)
+            self.assertAlmostEqual(wizard.view.transform().m22(), 1.0, places=3)
+
+    def test_models_page_toggles_download_later_when_empty(self) -> None:
+        from ui.onboarding.models_page import ModelsPage as OnboardingModelsPage
+
+        page = OnboardingModelsPage(load_registry(), reduce_motion=True)
+        self.addCleanup(page.deleteLater)
+        skipped: list[bool] = []
+        page.skip_requested.connect(lambda: skipped.append(True))
+        page.configure(["en", "hi"], "/tmp/models")
+        self.assertTrue(page.download_btn.text().startswith("Download now"))
+        self.assertTrue(page.download_btn._is_green)
+
+        for mid in list(page._selected_ids):
+            page._toggle_model(mid)
+        self.assertEqual(page.download_btn.text(), "Download later")
+        self.assertTrue(page.download_btn.isEnabled())
+        self.assertFalse(page.download_btn._is_green)
+        page.download_btn.click()
+        self.assertEqual(skipped, [True])
+
+        page._toggle_model("whisper-small.en")
+        self.assertTrue(page.download_btn.text().startswith("Download now"))
+        self.assertTrue(page.download_btn._is_green)
+
+    def test_hima_modal_sizes_card_to_fit_buttons(self) -> None:
+        from ui.onboarding.models_modals import HimaRequiredModal
+
+        modal = HimaRequiredModal()
+        self.addCleanup(modal.deleteLater)
+        for langs in (["Hindi", "Bengali", "Tamil"], ["Assamese", "Malayalam"]):
+            modal.show_for_languages(langs)
+            QApplication.processEvents()
+            self.assertGreaterEqual(
+                modal.skip_btn.width(), modal.skip_btn.sizeHint().width()
+            )
+            self.assertGreaterEqual(
+                modal.add_btn.width(), modal.add_btn.sizeHint().width()
+            )
+            self.assertTrue(modal.card.rect().contains(modal.skip_btn.geometry()))
+            self.assertTrue(modal.card.rect().contains(modal.add_btn.geometry()))
+
 
 if __name__ == "__main__":
     unittest.main()
