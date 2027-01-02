@@ -149,7 +149,7 @@ class SetupWizard(QWidget):
     def _fit_canvas(self) -> None:
         view_w = max(1, self.view.viewport().width())
         view_h = max(1, self.view.viewport().height())
-        if view_w < 10 or view_h < 10:
+        if view_w < 100 or view_h < 100:
             view_w = max(1, self.width())
             view_h = max(1, self.height())
         scale = min(1.0, view_w / CANVAS_WIDTH, view_h / CANVAS_HEIGHT)
