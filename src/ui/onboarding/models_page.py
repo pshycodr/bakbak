@@ -42,6 +42,7 @@ from ui.onboarding.widgets.chunky_button import ChunkyButton
 
 class ModelsPage(QWidget):
     back_requested = Signal()
+    skip_requested = Signal()
     proceed_requested = Signal(list, list, str, bool)
 
     def __init__(
@@ -341,11 +342,17 @@ class ModelsPage(QWidget):
             )
             self.summary_lbl.setText(f"{len(selected)} selected \u00b7 {note}")
             self.download_btn.setEnabled(True)
-            self.download_btn.setText(f"Download {format_size_mb_gb(total_bytes)}")
+            self.download_btn.set_green(is_green=True)
+            self.download_btn.setText(
+                f"Download now ({format_size_mb_gb(total_bytes)})"
+            )
         else:
-            self.summary_lbl.setText("Select at least one speech model")
-            self.download_btn.setEnabled(False)
-            self.download_btn.setText("Download")
+            self.summary_lbl.setText(
+                "No models selected. You can download them later in Settings."
+            )
+            self.download_btn.setEnabled(True)
+            self.download_btn.set_green(is_green=False)
+            self.download_btn.setText("Download later")
 
         if self.drawer.is_open() and self.drawer._entry is not None:
             cur = self.drawer._entry
@@ -421,6 +428,7 @@ class ModelsPage(QWidget):
 
     def _on_download_clicked(self) -> None:
         if not self._selected_entries():
+            self.skip_requested.emit()
             return
         if self._indic_codes() and DEFAULT_IN_MODEL not in self._selected_ids:
             names = [language_name(code) for code in self._indic_codes()]

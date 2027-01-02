@@ -108,6 +108,7 @@ class SetupWizard(QWidget):
         self.languages_page.download_requested.connect(self._go_to_models)
         self.languages_page.folder_picker_closed.connect(self._schedule_canvas_restore)
         self.models_page.back_requested.connect(self._go_to_languages)
+        self.models_page.skip_requested.connect(self._skip_to_settings)
         self.models_page.proceed_requested.connect(self._start_download)
 
         self.download_page.cancel_requested.connect(self._cancel_and_back)

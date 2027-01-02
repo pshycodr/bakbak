@@ -50,6 +50,10 @@ class ChunkyButton(QPushButton):
 
         return QFont.Weight.ExtraBold
 
+    def set_green(self, *, is_green: bool) -> None:
+        self._is_green = is_green
+        self.update()
+
     def get_press_progress(self) -> float:
         return self._press_t
 
