@@ -61,31 +61,18 @@ class HimaRequiredModal(_ModalBackdrop):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.card = _ModalCard(self)
-        self.card.setGeometry(160, 190, 640, 300)
+        self.card.setGeometry(160, 242, 640, 196)
 
         col = QVBoxLayout(self.card)
-        col.setContentsMargins(28, 26, 28, 30)
-        col.setSpacing(10)
+        col.setContentsMargins(32, 32, 32, 34)
+        col.setSpacing(24)
 
         self._title = QLabel("Hima ASR is needed for Indian languages", self.card)
-        self._title.setFont(display_font(25, QFont.Weight.ExtraBold))
+        self._title.setFont(display_font(22, QFont.Weight.Bold))
         self._title.setStyleSheet(f"color: {COLOR_INK};")
         self._title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._title.setWordWrap(True)
         col.addWidget(self._title)
-
-        self._body = QLabel(self.card)
-        self._body.setFont(body_font(14, QFont.Weight.DemiBold))
-        self._body.setStyleSheet(f"color: {COLOR_MUTED};")
-        self._body.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._body.setWordWrap(True)
-        col.addWidget(self._body)
-
-        self._pills_row = QHBoxLayout()
-        self._pills_row.setSpacing(6)
-        self._pills_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        col.addLayout(self._pills_row)
-        col.addStretch(1)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(12)
@@ -101,31 +88,12 @@ class HimaRequiredModal(_ModalBackdrop):
 
     def show_for_languages(self, names: list[str]) -> None:
         list_text = format_language_list(names)
-        pronoun = "it" if len(names) == 1 else "them"
-        verb = "needs" if len(names) == 1 else "need"
         btn_label = (
             f"Continue without {list_text}"
             if len(names) <= 2
             else "Continue without Indian languages"
         )
-        self._title.setText(f"Hima ASR is needed for {list_text}")
-        self._body.setText(
-            f"{list_text} {verb} Hima ASR (575 MB) to transcribe speech. "
-            f"Add it to keep {pronoun}, or continue without {pronoun}."
-        )
-        while self._pills_row.count():
-            item = self._pills_row.takeAt(0)
-            widget = item.widget() if item is not None else None
-            if widget is not None:
-                widget.deleteLater()
-        for name in names:
-            pill = QLabel(name, self.card)
-            pill.setFont(body_font(11, QFont.Weight.Bold))
-            pill.setStyleSheet(
-                f"background: #F2EEDF; color: {COLOR_INK}; border: 1.5px solid rgba(6, 22, 42, 0.14); "
-                f"border-radius: 10px; padding: 3px 9px;"
-            )
-            self._pills_row.addWidget(pill)
+        self._title.setText("Hima ASR is needed for Indian languages")
         self.skip_btn.setText(btn_label)
         self.skip_btn.setMinimumWidth(self.skip_btn.sizeHint().width())
         self.add_btn.setMinimumWidth(self.add_btn.sizeHint().width())
@@ -133,7 +101,7 @@ class HimaRequiredModal(_ModalBackdrop):
             self.skip_btn.sizeHint().width() + self.add_btn.sizeHint().width() + 12
         )
         card_w = min(CANVAS_WIDTH - 64, max(640, buttons_w + 72))
-        card_h = 300
+        card_h = 196
         self.card.setGeometry(
             (CANVAS_WIDTH - card_w) // 2,
             (CANVAS_HEIGHT - card_h) // 2,
