@@ -61,7 +61,7 @@ class HimaRequiredModal(_ModalBackdrop):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.card = _ModalCard(self)
-        self.card.setGeometry(220, 198, 520, 284)
+        self.card.setGeometry(160, 190, 640, 300)
 
         col = QVBoxLayout(self.card)
         col.setContentsMargins(28, 26, 28, 30)
@@ -127,6 +127,19 @@ class HimaRequiredModal(_ModalBackdrop):
             )
             self._pills_row.addWidget(pill)
         self.skip_btn.setText(btn_label)
+        self.skip_btn.setMinimumWidth(self.skip_btn.sizeHint().width())
+        self.add_btn.setMinimumWidth(self.add_btn.sizeHint().width())
+        buttons_w = (
+            self.skip_btn.sizeHint().width() + self.add_btn.sizeHint().width() + 12
+        )
+        card_w = min(CANVAS_WIDTH - 64, max(640, buttons_w + 72))
+        card_h = 300
+        self.card.setGeometry(
+            (CANVAS_WIDTH - card_w) // 2,
+            (CANVAS_HEIGHT - card_h) // 2,
+            card_w,
+            card_h,
+        )
         self.show()
         self.raise_()
 
