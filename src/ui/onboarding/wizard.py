@@ -68,7 +68,9 @@ class SetupWizard(QWidget):
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.view.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.view.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         self.view.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        self.view.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.view.setViewportUpdateMode(
             QGraphicsView.ViewportUpdateMode.FullViewportUpdate
         )
@@ -149,9 +151,10 @@ class SetupWizard(QWidget):
         if view_w < 10 or view_h < 10:
             view_w = max(1, self.width())
             view_h = max(1, self.height())
-        scale = min(view_w / CANVAS_WIDTH, view_h / CANVAS_HEIGHT)
+        scale = min(1.0, view_w / CANVAS_WIDTH, view_h / CANVAS_HEIGHT)
         self.view.resetTransform()
-        self.view.scale(scale, scale)
+        if scale < 0.995:
+            self.view.scale(scale, scale)
         self.view.centerOn(CANVAS_WIDTH / 2.0, CANVAS_HEIGHT / 2.0)
 
     def _go_to_languages(self) -> None:
