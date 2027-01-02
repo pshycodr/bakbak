@@ -14,7 +14,6 @@ from ui.onboarding.constants.tokens import (
 )
 from ui.onboarding.utils.fonts import body_font, display_font
 from ui.onboarding.utils.formatting import format_size_mb_gb
-from ui.onboarding.utils.model_helpers import format_language_list
 from ui.onboarding.widgets.chunky_button import ChunkyButton
 
 
@@ -61,7 +60,7 @@ class HimaRequiredModal(_ModalBackdrop):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.card = _ModalCard(self)
-        self.card.setGeometry(160, 242, 640, 196)
+        self.card.setGeometry(210, 242, 540, 196)
 
         col = QVBoxLayout(self.card)
         col.setContentsMargins(32, 32, 32, 34)
@@ -86,21 +85,15 @@ class HimaRequiredModal(_ModalBackdrop):
         buttons.addStretch(1)
         col.addLayout(buttons)
 
-    def show_for_languages(self, names: list[str]) -> None:
-        list_text = format_language_list(names)
-        btn_label = (
-            f"Continue without {list_text}"
-            if len(names) <= 2
-            else "Continue without Indian languages"
-        )
+    def show_for_languages(self, _names: list[str]) -> None:
         self._title.setText("Hima ASR is needed for Indian languages")
-        self.skip_btn.setText(btn_label)
+        self.skip_btn.setText("Continue without")
         self.skip_btn.setMinimumWidth(self.skip_btn.sizeHint().width())
         self.add_btn.setMinimumWidth(self.add_btn.sizeHint().width())
         buttons_w = (
             self.skip_btn.sizeHint().width() + self.add_btn.sizeHint().width() + 12
         )
-        card_w = min(CANVAS_WIDTH - 64, max(640, buttons_w + 72))
+        card_w = min(CANVAS_WIDTH - 64, max(540, buttons_w + 72))
         card_h = 196
         self.card.setGeometry(
             (CANVAS_WIDTH - card_w) // 2,
