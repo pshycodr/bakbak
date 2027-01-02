@@ -92,7 +92,8 @@ class GeneralPage(QWidget):
 
         # Appearance & Shortcut
         root.addWidget(self._section_label("APPEARANCE AND SHORTCUT"))
-        input_card = SettingCard()
+        self.input_card = SettingCard()
+        input_card = self.input_card
 
         self.theme_control = SegmentedControl(
             [("system", "System"), ("dark", "Dark"), ("light", "Light")]
@@ -438,6 +439,7 @@ class GeneralPage(QWidget):
         self.hands_free_cancel_row.setVisible(mode != "off")
         self.hands_free_max_row.setVisible(mode != "off")
         self.hands_free_tap_row.setVisible(mode in ("double_full", "double_last_key"))
+        self.input_card.sync_dividers()
 
     def _confirm_reset(self) -> None:
         reply = QMessageBox.question(

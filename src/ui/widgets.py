@@ -1,6 +1,8 @@
 from PySide6.QtCore import (
     Property,
     QEasingCurve,
+    QEvent,
+    QObject,
     QPropertyAnimation,
     QRectF,
     QSize,
@@ -309,14 +311,38 @@ class SettingCard(QFrame):
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(20, 16, 20, 16)
         self._layout.setSpacing(14)
+        self._rows: list[tuple[QFrame | None, QWidget]] = []
 
     def add_row(self, widget: QWidget) -> None:
-        if self._layout.count() > 0:
+        divider: QFrame | None = None
+        if self._rows:
             divider = QFrame()
             divider.setObjectName("CardDivider")
             divider.setFrameShape(QFrame.Shape.HLine)
             self._layout.addWidget(divider)
+        self._rows.append((divider, widget))
+        widget.installEventFilter(self)
         self._layout.addWidget(widget)
+        self.sync_dividers()
+
+    def sync_dividers(self) -> None:
+        has_visible_above = False
+        for divider, row in self._rows:
+            row_visible = not row.isHidden()
+            if divider is not None:
+                divider.setVisible(row_visible and has_visible_above)
+            if row_visible:
+                has_visible_above = True
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() in (
+            QEvent.Type.Show,
+            QEvent.Type.Hide,
+            QEvent.Type.ShowToParent,
+            QEvent.Type.HideToParent,
+        ):
+            self.sync_dividers()
+        return super().eventFilter(watched, event)
 
 
 class AnimatedStackedWidget(QStackedWidget):
